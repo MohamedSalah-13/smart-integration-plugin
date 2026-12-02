@@ -24,6 +24,17 @@ public abstract class AbstractJsonWhatsAppSender implements WhatsAppSender {
     protected static final ObjectMapper JSON = new ObjectMapper();
     private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
 
+    private final Duration timeout;
+
+    protected AbstractJsonWhatsAppSender() {
+        this(Duration.ofSeconds(15));
+    }
+
+    protected AbstractJsonWhatsAppSender(Duration timeout) {
+        if (!timeout.isPositive()) throw new IllegalArgumentException("timeout must be positive");
+        this.timeout = timeout;
+    }
+
     protected abstract ObjectNode buildPayload(String phone, String message);
 
     @Override
@@ -32,7 +43,7 @@ public abstract class AbstractJsonWhatsAppSender implements WhatsAppSender {
 
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create(apiUrl))
-                .timeout(Duration.ofSeconds(15))
+                .timeout(timeout)
                 .header("Authorization", "Bearer " + apiToken)
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(payload.toString()))
@@ -43,11 +54,11 @@ public abstract class AbstractJsonWhatsAppSender implements WhatsAppSender {
             HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
             SendResult result = mapResponse(response);
             if (!result.success()) {
-                log.warn("WhatsApp send via {} failed: {}", getClass().getSimpleName(), result.errorMessage());
+                log.warn("WhatsApp send via {} failed with HTTP {}", getClass().getSimpleName(), response.statusCode());
             }
             return result;
         } catch (Exception e) {
-            log.warn("WhatsApp send via {} failed: {}", getClass().getSimpleName(), e.toString());
+            log.warn("WhatsApp send via {} failed: {}", getClass().getSimpleName(), e.getClass().getSimpleName());
             return SendResult.error(e.getClass().getSimpleName() + ": " + e.getMessage());
         }
     }

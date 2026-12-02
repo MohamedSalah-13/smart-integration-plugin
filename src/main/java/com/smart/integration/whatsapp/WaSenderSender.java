@@ -2,7 +2,15 @@ package com.smart.integration.whatsapp;
 
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
+import java.time.Duration;
+
 public class WaSenderSender extends AbstractJsonWhatsAppSender {
+
+    public WaSenderSender() {}
+
+    public WaSenderSender(Duration timeout) {
+        super(timeout);
+    }
 
     @Override
     protected ObjectNode buildPayload(String phone, String message) {

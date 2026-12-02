@@ -16,21 +16,17 @@
 
 ## التثبيت
 
-المشروع مش منشور على Maven Central، فبتضيفه محليًا:
-
-```bash
-mvn install
-```
-
-وبعدين تضيفه كـ dependency في `pom.xml` بتاع مشروعك:
+بعد اكتمال نشر الإصدار على Maven Central، أضف الاعتمادية دي في `pom.xml` بتاع مشروعك:
 
 ```xml
 <dependency>
-    <groupId>com.smart.integration</groupId>
+    <groupId>io.github.mohamedsalah-13</groupId>
     <artifactId>smart-integration-plugin</artifactId>
-    <version>1.0.0</version>
+    <version>1.1.0</version>
 </dependency>
 ```
+
+في Gradle استخدم `mavenCentral()` ضمن `repositories` وأضف `implementation("io.github.mohamedsalah-13:smart-integration-plugin:1.1.0")`. لو مشروعك كان بيستخدم النسخة المحلية ذات الـgroupId القديم `com.smart.integration`، حدّث إحداثيات الاعتمادية. استيرادات Java تفضل تبدأ بـ`com.smart.integration`.
 
 > المكتبة بتستخدم `slf4j-api` فقط (بدون implementation)، فلو عايز تشوف الـ logs، ضيف backend من اختيارك (logback, slf4j-simple, ...) في مشروعك.
 
@@ -53,7 +49,7 @@ SmartIntegrationClient client = new SmartIntegrationClient.Builder()
 // إرسال رسالة واتساب
 var result = client.sendWhatsAppMessage("+201234567890", "أهلاً بيك!");
 if (!result.success()) {
-    System.err.println("فشل الإرسال: " + result.errorMessage());
+    System.err.println("فشل إرسال واتساب، كود الحالة " + result.statusCode());
 }
 
 // سؤال الذكاء الاصطناعي (جلسة واحدة مشتركة - مناسب لتطبيق ذو مستخدم واحد)
@@ -63,6 +59,45 @@ String reply = client.askAI("ما هي عاصمة مصر؟");
 String replyForUser = client.askAI(phoneNumber, "ابعتلي ملخص الطلب اللي فات");
 client.clearAIChat(phoneNumber); // "ابدأ من جديد"
 ```
+
+## إضافة مزوّد من مشروعك في 1.1
+
+مثال [إشعارات الطلبات](examples/order-notifications/src/main/java/example/orders/OrderNotifications.java) عبارة عن مشروع Maven مستقل. لما الطلب يبقى جاهز للاستلام، التطبيق يطلب من خدمة الشركة صياغة الإشعار، ثم يرسله لرقم العميل عبر بوابة الشركة. المزوّدان متعرّفان في كود التطبيق. إعداد العميل داخل المثال بيستخدم:
+
+```java
+var client = new SmartIntegrationClient.Builder()
+        .withAIProvider(new OrderChatProvider(aiKey))
+        .withAIEndpoint(aiUrl)                     // URI كامل، شامل مسار العملية
+        .withAITimeout(Duration.ofSeconds(8))
+        .withAIModel("order-writer")
+        .withWhatsAppSender(OrderSender::new, messagingUrl.toString(), messagingToken)
+        .withWhatsAppTimeout(Duration.ofSeconds(3))
+        .build();
+```
+
+- **AI** — نفّذ `ChatProvider.reply(ChatRequest)`. الطلب فيه الموديل ونسخة للقراءة من الرسائل بالترتيب، والمكتبة بتدير تاريخ الجلسة. استخدم `request.newHttpRequest()` للحصول على طلب HTTP بالرابط والمهلة المحدّدين، ثم أضف ترويسات المصادقة وصيغة البيانات الخاصة بخدمتك. لو بتستخدم SDK مختلف، مرّر له `endpoint()` و`timeout()`. لو التطبيق ما حدّدش موديل، المزوّد المخصّص بيستقبل `null` ويقدر يختار الموديل الافتراضي.
+- **واتساب** — نفّذ `WhatsAppSender` لو الخدمة ليها بروتوكول خاص، أو ورّث من `AbstractJsonWhatsAppSender` وخصّص `buildPayload` لو بتستخدم JSON وBearer. الـBuilder بينادي دالة الإنشاء مرة لكل عميل وبيمرّر لها المهلة. الـsender المخصّص مسؤول عن تطبيقها. المثال بيمرّرها إلى `super(timeout)`.
+
+تقدر تغيّر إعدادات مزوّد مدمج بنفس الطريقة. مثلًا لتشغيل Ollama على خادم الشبكة الداخلية:
+
+```java
+var localAI = new SmartIntegrationClient.Builder()
+        .withAI(AIProvider.LOCAL, null)
+        .withAIEndpoint(URI.create("http://ollama.internal:11434/api/chat"))
+        .withAITimeout(Duration.ofSeconds(45))
+        .build();
+```
+
+المهلة تخص طلب HTTP الواحد لكل خدمة. القيم الافتراضية 60 ثانية للـAI و120 ثانية لـOllama، و15 ثانية لواتساب و20 ثانية لـUltraMsg. مزوّد AI مخصّص يحتاج رابطًا كاملًا عند بناء العميل. في واتساب، الرابط بيتحدّد مع اختيار المزوّد.
+
+لتشغيل المثال واختباراته من جذر المستودع:
+
+```bash
+mvn install
+mvn -f examples/order-notifications/pom.xml verify
+```
+
+الأمر الثاني بيبني التطبيق من ملف Maven الخاص به وبيستخدم الـJAR المثبّت. [اختبارات التطبيق](examples/order-notifications/src/test/java/example/orders/OrderNotificationsTest.java) بتشغّل السيناريو كاملًا بخادمين منطقيين على HTTP محلي، وبتختبر ردود الخدمة البطيئة من غير حسابات أو مفاتيح حقيقية.
 
 ## مزودو الذكاء الاصطناعي (`AIProvider`)
 
@@ -76,7 +111,11 @@ client.clearAIChat(phoneNumber); // "ابدأ من جديد"
 
 **ملاحظة مهمة**: الموديلات الافتراضية في `AIProvider` (زي `gpt-4o-mini`) بتتقادم أو تتوقف بمرور الوقت من جهة المزوّد. يُفضّل دايمًا تحديد موديل صريح عن طريق `withAIModel(...)` بدل الاعتماد على القيمة الافتراضية على المدى الطويل.
 
-كل `AIService` instance بيحتفظ بتاريخ محادثة لكل `sessionId` بشكل مستقل وthread-safe (مفيد لبوت واتساب بيخدم أكتر من رقم في نفس الوقت)، وبيقصّ الـ history تلقائيًا عشان ميتجاوزش حدود التوكنز.
+كل جلسة بتحتفظ بآخر 10 أسئلة وإجاباتها المكتملة. الطلب التالي بيشمل التاريخ ده، ورسالة النظام لو موجودة، والسؤال الجديد. الطلب الفاشل بيسيب التاريخ زي ما هو. الحد محسوب بعدد الرسائل، وحجم النص بالتوكنز بيعتمد على محتواها والموديل.
+
+كل عميل بيحتفظ بحد أقصى 1000 جلسة في الذاكرة. الجلسة بتنتهي بعد 30 دقيقة من الخمول، والتنظيف بيحصل عند طلب المحادثة التالي. عند امتلاء السعة بتخرج أقدم جلسة خاملة. لو كل الجلسات مشغولة، فتح جلسة جديدة بيرجع `AIServiceException` ويمكن إعادة المحاولة لاحقًا. الإرسال والمسح لنفس الجلسة بيتموا بالتتابع.
+
+عند فشل طلب AI للمزوّد، سجل المكتبة بيشمل اسم المزوّد ومعرّف تتبّع مستقل، وكود HTTP إذا توفر. في واتساب، استخدم `statusCode()` في سجلات تطبيقك لأن `errorMessage()` ممكن يحتوي على تفاصيل رجّعها المزوّد.
 
 ## مزودو الواتساب (`WhatsAppProvider`)
 
@@ -103,7 +142,28 @@ mvn test
 mvn package
 ```
 
-بينتج `target/smart-integration-plugin-1.0.0.jar`.
+بينتج `target/smart-integration-plugin-1.1.0.jar`.
+
+## نشر إصدار على Maven Central
+
+### إعداد حساب الناشر مرة واحدة
+
+1. سجّل الدخول إلى Central بحساب GitHub المالك للمستودع، وتأكد إن `io.github.mohamedsalah-13` ظاهر كـnamespace موثّق، ثم أنشئ **User Token** من البوابة. [تأكيد الـnamespace](https://central.sonatype.org/register/namespace/) · [إصدار التوكن](https://central.sonatype.org/publish/generate-portal-token/)
+2. جهّز مفتاح OpenPGP للتوقيع وانشر المفتاح **العام** على خادم مفاتيح مدعوم، مثل `keyserver.ubuntu.com`، حتى تتمكن Central من التحقق من التوقيعات. [دليل مفاتيح التوقيع](https://central.sonatype.org/publish/requirements/gpg/)
+3. أضف القيم التالية في [GitHub Actions secrets للمستودع](https://github.com/MohamedSalah-13/smart-integration-plugin/settings/secrets/actions).
+
+| اسم السر | القيمة |
+|---|---|
+| `CENTRAL_USERNAME` | اسم المستخدم الذي ولّدته Central ضمن الـUser Token |
+| `CENTRAL_PASSWORD` | كلمة المرور التي ولّدتها Central مع نفس التوكن |
+| `MAVEN_GPG_KEY` | تصدير المفتاح الخاص بصيغة ASCII-armored كاملًا بأسطره، من `gpg --armor --export-secret-keys <fingerprint>` |
+| `MAVEN_GPG_PASSPHRASE` | عبارة مرور مفتاح التوقيع |
+
+### نشر 1.1.0 والإصدارات التالية
+
+ارفع تغييرات المكتبة وملف النشر، ثم انشر GitHub Release من الـcommit المطلوب بتاج `v1.1.0` أو `1.1.0`. للإصدارات التالية حدّث نسخة المكتبة والمثال وأنشئ Release بالتاج المطابق. [إنشاء GitHub Release](https://github.com/MohamedSalah-13/smart-integration-plugin/releases/new)
+
+عند نشر الـRelease، تتحقق GitHub Actions من تطابق التاج مع نسخة الـPOM، وتختبر المكتبة والمشروع المستقل. بعد ذلك توقّع الـJAR والمصادر وJavadoc والـPOM، وترفع الحزمة إلى Central وتنتظر وصولها إلى حالة `published`. تقدر تتابع التنفيذ في [سجل النشر](https://github.com/MohamedSalah-13/smart-integration-plugin/actions/workflows/publish.yml) و[عمليات نشر Central](https://central.sonatype.com/publishing/deployments).
 
 ## الرخصة
 

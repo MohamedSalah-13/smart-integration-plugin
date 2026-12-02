@@ -5,6 +5,9 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullAndEmptySource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.util.concurrent.CountDownLatch;
@@ -13,8 +16,10 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -33,7 +38,7 @@ class AIServiceTest {
             MockHttpServer.reply(exchange, 200,
                     "{\"choices\":[{\"message\":{\"content\":\"hello reply\"}}]}");
         })) {
-            AIService service = new AIService(AIProvider.OPENAI, "key", "sys", "gpt-x", mock.baseUrl());
+            AIService service = new AIService(AIProvider.OPENAI, "key", "sys", "gpt-x", mock.endpoint(), null);
             assertEquals("hello reply", service.sendMessage("hi"));
         }
     }
@@ -41,16 +46,22 @@ class AIServiceTest {
     @Test
     void sendMessage_geminiFormat_sendsSystemInstructionSeparately() throws Exception {
         StringBuilder capturedBody = new StringBuilder();
+        var key = new AtomicReference<String>();
+        var query = new AtomicReference<String>();
         try (MockHttpServer mock = MockHttpServer.start((exchange) -> {
+            key.set(exchange.getRequestHeaders().getFirst("x-goog-api-key"));
+            query.set(exchange.getRequestURI().getRawQuery());
             capturedBody.append(MockHttpServer.readBody(exchange));
             MockHttpServer.reply(exchange, 200,
                     "{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"gemini reply\"}]}}]}");
         })) {
-            AIService service = new AIService(AIProvider.GOOGLE_GEMINI, "key", "you are helpful", "gemini-x", mock.baseUrl());
+            AIService service = new AIService(AIProvider.GOOGLE_GEMINI, "key", "you are helpful", "gemini-x", mock.endpoint(), null);
             assertEquals("gemini reply", service.sendMessage("hi"));
         }
 
         JsonObject request = JsonParser.parseString(capturedBody.toString()).getAsJsonObject();
+        assertEquals("key", key.get());
+        assertNull(query.get());
         assertTrue(request.has("systemInstruction"), "system prompt must be sent as systemInstruction for Gemini");
         // "contents" لازم يحتوي رسالة المستخدم بس، مش الـ system
         assertEquals(1, request.getAsJsonArray("contents").size());
@@ -62,7 +73,7 @@ class AIServiceTest {
             MockHttpServer.readBody(exchange);
             MockHttpServer.reply(exchange, 200, "{\"message\":{\"content\":\"local reply\"}}");
         })) {
-            AIService service = new AIService(AIProvider.LOCAL, null, "sys", null, mock.baseUrl());
+            AIService service = new AIService(AIProvider.LOCAL, null, "sys", null, mock.endpoint(), null);
             assertEquals("local reply", service.sendMessage("hi"));
         }
     }
@@ -71,7 +82,7 @@ class AIServiceTest {
     void sendMessage_wrapsHttpErrorInAIServiceException() throws Exception {
         try (MockHttpServer mock = MockHttpServer.start((exchange) ->
                 MockHttpServer.reply(exchange, 500, "{\"error\":\"boom\"}"))) {
-            AIService service = new AIService(AIProvider.OPENAI, "key", "sys", "gpt-x", mock.baseUrl());
+            AIService service = new AIService(AIProvider.OPENAI, "key", "sys", "gpt-x", mock.endpoint(), null);
             AIServiceException ex = assertThrows(AIServiceException.class, () -> service.sendMessage("hi"));
             assertTrue(ex.getMessage().contains("500"));
         }
@@ -108,7 +119,7 @@ class AIServiceTest {
             }
             MockHttpServer.reply(exchange, 200, "{\"content\":[{\"text\":\"second reply\"}]}");
         })) {
-            AIService service = new AIService(AIProvider.ANTHROPIC, "key", "sys", "claude-x", mock.baseUrl());
+            AIService service = new AIService(AIProvider.ANTHROPIC, "key", "sys", "claude-x", mock.endpoint(), null);
 
             assertThrows(AIServiceException.class, () -> service.sendMessage("session-1", "first message"));
             String reply = service.sendMessage("session-1", "second message");
@@ -118,23 +129,40 @@ class AIServiceTest {
     }
 
     /** تغطية للحد الأقصى لطول الـ history: بعد عدد كبير من الرسائل لازم مايكبرش من غير حدود. */
-    @Test
-    void sendMessage_trimsHistory_soRequestSizeStaysBounded() throws Exception {
-        AtomicInteger lastMessageCount = new AtomicInteger();
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = "system prompt")
+    void sendMessage_keepsLastTenCompleteTurns(String prompt) throws Exception {
+        var captured = new AtomicReference<JsonArray>();
         try (MockHttpServer mock = MockHttpServer.start((exchange) -> {
             String body = MockHttpServer.readBody(exchange);
             JsonArray messages = JsonParser.parseString(body).getAsJsonObject().getAsJsonArray("messages");
-            lastMessageCount.set(messages.size());
-            MockHttpServer.reply(exchange, 200, "{\"choices\":[{\"message\":{\"content\":\"ok\"}}]}");
+            captured.set(messages);
+            String current = messages.get(messages.size() - 1).getAsJsonObject().get("content").getAsString();
+            MockHttpServer.reply(exchange, 200, "{\"choices\":[{\"message\":{\"content\":\"reply " + current + "\"}}]}");
         })) {
-            AIService service = new AIService(AIProvider.OPENAI, "key", "sys", "gpt-x", mock.baseUrl());
+            AIService service = new AIService(AIProvider.OPENAI, "key", prompt, "gpt-x", mock.endpoint(), null);
             for (int i = 0; i < 15; i++) {
-                service.sendMessage("session-trim", "message " + i);
+                service.sendMessage("session-trim", "q" + i);
+                JsonArray messages = captured.get();
+                int index = 0;
+                if (prompt != null && !prompt.isEmpty()) {
+                    assertMessage(messages, index++, "system", prompt);
+                }
+                for (int turn = Math.max(0, i - 10); turn < i; turn++) {
+                    assertMessage(messages, index++, "user", "q" + turn);
+                    assertMessage(messages, index++, "assistant", "reply q" + turn);
+                }
+                assertMessage(messages, index++, "user", "q" + i);
+                assertEquals(index, messages.size());
             }
         }
+    }
 
-        // من غير trimming كان هيبقى 1 (system) + 15*2 = 31 رسالة في آخر طلب.
-        assertTrue(lastMessageCount.get() < 31, "history should have been trimmed, got " + lastMessageCount.get());
+    private static void assertMessage(JsonArray messages, int index, String role, String content) {
+        JsonObject message = messages.get(index).getAsJsonObject();
+        assertEquals(role, message.get("role").getAsString());
+        assertEquals(content, message.get("content").getAsString());
     }
 
     /**
@@ -162,7 +190,7 @@ class AIServiceTest {
                 throw new RuntimeException(e);
             }
         })) {
-            AIService service = new AIService(AIProvider.OPENAI, "key", "sys", "gpt-x", mock.baseUrl());
+            AIService service = new AIService(AIProvider.OPENAI, "key", "sys", "gpt-x", mock.endpoint(), null);
             ExecutorService pool = Executors.newFixedThreadPool(2);
             CountDownLatch startLatch = new CountDownLatch(2);
 

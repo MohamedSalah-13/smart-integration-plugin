@@ -24,6 +24,17 @@ public class UltraMsgSender implements WhatsAppSender {
     private static final ObjectMapper JSON = new ObjectMapper();
     private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
 
+    private final Duration timeout;
+
+    public UltraMsgSender() {
+        this(Duration.ofSeconds(20));
+    }
+
+    public UltraMsgSender(Duration timeout) {
+        if (!timeout.isPositive()) throw new IllegalArgumentException("timeout must be positive");
+        this.timeout = timeout;
+    }
+
     @Override
     public SendResult send(String apiUrl, String apiToken, String phone, String message) {
         String form = "token=" + URLEncoder.encode(apiToken, StandardCharsets.UTF_8)
@@ -32,7 +43,7 @@ public class UltraMsgSender implements WhatsAppSender {
 
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create(apiUrl))
-                .timeout(Duration.ofSeconds(20))
+                .timeout(timeout)
                 .header("Content-Type", "application/x-www-form-urlencoded")
                 .POST(HttpRequest.BodyPublishers.ofString(form))
                 .build();
@@ -47,7 +58,7 @@ public class UltraMsgSender implements WhatsAppSender {
                 try {
                     JsonNode root = JSON.readTree(body);
                     if (root.has("error")) {
-                        log.warn("UltraMsg send failed: {}", root.get("error").asText());
+                        log.warn("UltraMsg reported a send failure (HTTP {})", code);
                         return SendResult.fail(code, "UltraMsg error: " + root.get("error").asText());
                     }
                     return SendResult.ok(code);
@@ -59,7 +70,7 @@ public class UltraMsgSender implements WhatsAppSender {
             log.warn("UltraMsg send failed with HTTP {}", code);
             return SendResult.fail(code, "HTTP " + code + " → " + body);
         } catch (Exception e) {
-            log.warn("UltraMsg send failed: {}", e.toString());
+            log.warn("UltraMsg send failed: {}", e.getClass().getSimpleName());
             return SendResult.error(e.getClass().getSimpleName() + ": " + e.getMessage());
         }
     }

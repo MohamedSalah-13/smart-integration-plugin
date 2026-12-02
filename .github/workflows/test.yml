@@ -21,13 +21,19 @@ jobs:
           distribution: "temurin"
           cache: "maven"
 
-      - name: Run tests
-        run: mvn --batch-mode --no-transfer-progress test
+      - name: Test and install the library
+        run: mvn --batch-mode --no-transfer-progress install
+
+      - name: Verify standalone Java consumer
+        working-directory: examples/order-notifications
+        run: mvn --batch-mode --no-transfer-progress verify
 
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: surefire-reports
-          path: target/surefire-reports/
+          path: |
+            target/surefire-reports/
+            examples/order-notifications/target/surefire-reports/
           if-no-files-found: ignore

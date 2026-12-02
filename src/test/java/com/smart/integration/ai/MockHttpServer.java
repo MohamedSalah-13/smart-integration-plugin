@@ -6,26 +6,33 @@ import com.sun.net.httpserver.HttpServer;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /** سيرفر HTTP محلي وهمي بيحاكي رد مزوّد AI حقيقي، عشان نختبر AIService من غير أي شبكة حقيقية. */
 final class MockHttpServer implements AutoCloseable {
 
     private final HttpServer server;
+    private final ExecutorService executor;
 
-    private MockHttpServer(HttpServer server) {
+    private MockHttpServer(HttpServer server, ExecutorService executor) {
         this.server = server;
+        this.executor = executor;
     }
 
     static MockHttpServer start(HttpHandler handler) throws IOException {
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/", handler);
+        ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
+        server.setExecutor(executor);
         server.start();
-        return new MockHttpServer(server);
+        return new MockHttpServer(server, executor);
     }
 
-    String baseUrl() {
-        return "http://127.0.0.1:" + server.getAddress().getPort() + "/";
+    URI endpoint() {
+        return URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/");
     }
 
     static String readBody(HttpExchange exchange) throws IOException {
@@ -43,5 +50,6 @@ final class MockHttpServer implements AutoCloseable {
     @Override
     public void close() {
         server.stop(0);
+        executor.shutdownNow();
     }
 }

@@ -1,0 +1,53 @@
+name: Publish to Maven Central
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: maven-central-${{ github.event.release.tag_name }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          server-id: central
+          server-username: CENTRAL_USERNAME
+          server-password: CENTRAL_PASSWORD
+
+      - name: Match release tag to library version
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          version=$(python3 -c "import xml.etree.ElementTree as ET; print(ET.parse('pom.xml').findtext('{http://maven.apache.org/POM/4.0.0}version'))")
+          if [[ "${RELEASE_TAG#v}" != "$version" || "$version" == *-SNAPSHOT ]]; then
+            echo "::error::Release tag must match the non-snapshot POM version ($version or v$version)."
+            exit 1
+          fi
+          echo "LIBRARY_VERSION=$version" >> "$GITHUB_ENV"
+
+      - name: Test and install the tagged library
+        run: mvn --batch-mode --no-transfer-progress install
+
+      - name: Verify the standalone consumer against this release
+        run: mvn --batch-mode --no-transfer-progress -f examples/order-notifications/pom.xml "-Dsmart-integration.version=$LIBRARY_VERSION" verify
+
+      - name: Sign and publish to Maven Central
+        env:
+          CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
+          CENTRAL_PASSWORD: ${{ secrets.CENTRAL_PASSWORD }}
+          MAVEN_GPG_KEY: ${{ secrets.MAVEN_GPG_KEY }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
+        run: mvn --batch-mode --no-transfer-progress -Pcentral-release -DskipTests deploy
