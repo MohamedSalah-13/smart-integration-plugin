@@ -1,0 +1,113 @@
+# Smart Integration REST API
+
+A standalone Java 21 HTTP service built on the published `smart-integration-spring-boot-starter:1.2.0`. Clients send JSON over HTTP. Provider endpoints, credentials, and conversation history stay on the server.
+
+## Run locally
+
+**Try chat without an account.** The `demo` Spring profile runs a chat-only service on `127.0.0.1:8083`. Its local reply echoes your message and recalls the previous message in the same session. It uses no language model or external service.
+
+From the repository root:
+
+```sh
+mvn -f rest-api/pom.xml spring-boot:run "-Dspring-boot.run.profiles=demo"
+```
+
+In a second Windows terminal (Cmder with cmd.exe):
+
+```cmd
+curl.exe -H "Content-Type: application/json" -d "{\"sessionId\":\"demo-1\",\"message\":\"Hello\"}" http://127.0.0.1:8083/api/v1/ai/chat
+curl.exe -H "Content-Type: application/json" -d "{\"sessionId\":\"demo-1\",\"message\":\"Hello again\"}" http://127.0.0.1:8083/api/v1/ai/chat
+```
+
+**Cloud AI on Windows.** From Cmder or PowerShell in the repository root, start a cloud-backed instance on port 8083. This requires internet access and an API key from the selected provider. The launcher reads the provider's environment variable or prompts for the key with input hidden.
+
+```cmd
+powershell -NoProfile -File rest-api\run-cloud.ps1 -Provider openai
+```
+
+Provider choices are `openai`, `google_gemini`, `anthropic`, and `groq`. Use `-Model` to select a model your account supports and `-Port` to change the listener. For this instance use `http://127.0.0.1:8083` in the client examples below.
+
+From the repository root, start the API with Maven. The default AI provider is Ollama at `http://localhost:11434/api/chat`. For real chat replies, start Ollama with the `llama3.1` model installed or configure another model using `SMART_INTEGRATION_AI_MODEL`.
+
+```sh
+mvn -f rest-api/pom.xml spring-boot:run
+```
+
+The API listens on `http://127.0.0.1:8080` and has no caller authentication. Use it from trusted processes on the same machine. For access across machines, put an authenticated HTTPS gateway in front of it and scope session IDs to the authenticated caller.
+
+To enable WhatsApp, set these variables **before starting the service**. This PowerShell example assumes you have set `WHATSAPP_TOKEN` in your environment to your provider's actual token.
+
+```powershell
+$env:SPRING_PROFILES_ACTIVE = 'whatsapp'
+$env:WHATSAPP_URL = 'https://your-gateway.example/messages'
+$env:WHATSAPP_PROVIDER = 'generic'
+mvn -f rest-api/pom.xml spring-boot:run
+```
+
+The generic provider sends JSON fields `phone` and `message` with Bearer authentication. Configure other built-in AI and WhatsApp providers through the starter's `smart-integration` settings. For example, set `SMART_INTEGRATION_AI_PROVIDER=openai`, `SMART_INTEGRATION_AI_APIKEY`, and `SMART_INTEGRATION_AI_MODEL` together. [Application configuration](src/main/resources/application.yml) · [Starter settings](../README.md#spring-boot-starter)
+
+## HTTP contract
+
+Send `Content-Type: application/json`. Both operations return HTTP 200 on success.
+
+| POST route | Request body | Example success response |
+|---|---|---|
+| `/api/v1/ai/chat` | `{"sessionId":"order-A17","message":"Write a pickup reminder."}` | `{"reply":"Your order is ready for pickup."}` |
+| `/api/v1/whatsapp/messages` | `{"phone":"+201111111111","message":"Your order is ready."}` | `{"accepted":true,"providerStatusCode":202}` |
+
+Reuse the same session ID for follow-up messages in one conversation. Use a distinct ID per conversation (1–128 characters). History is held in memory by each running instance. For WhatsApp, `accepted` indicates the provider accepted the request. Delivery to the handset is a separate event.
+
+Invalid or blank required fields return HTTP 400. Provider failures return 502 with a generic problem detail. Calling an unconfigured service returns 503. Provider credentials belong in server configuration and are never required in client payloads.
+
+## Python 3
+
+```python
+import json
+from urllib.request import Request, urlopen
+
+request = Request(
+    "http://127.0.0.1:8080/api/v1/ai/chat",
+    data=json.dumps({"sessionId": "order-A17", "message": "Write a pickup reminder."}).encode(),
+    headers={"Content-Type": "application/json"},
+)
+with urlopen(request, timeout=70) as response:
+    print(json.load(response)["reply"])
+```
+
+## .NET
+
+In a console project, enable the WhatsApp profile on the server and replace the sample recipient with your intended recipient before running.
+
+```csharp
+using System.Net.Http.Json;
+
+using var http = new HttpClient();
+using var response = await http.PostAsJsonAsync(
+    "http://127.0.0.1:8080/api/v1/whatsapp/messages",
+    new { phone = "+201111111111", message = "Your order is ready." });
+response.EnsureSuccessStatusCode();
+Console.WriteLine(await response.Content.ReadAsStringAsync());
+```
+
+## Node.js
+
+Save as `chat.mjs` and run with Node.js 18+.
+
+```javascript
+const response = await fetch("http://127.0.0.1:8080/api/v1/ai/chat", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ sessionId: "order-B21", message: "Write a pickup reminder." })
+});
+if (!response.ok) throw new Error(`Chat request failed: ${response.status}`);
+console.log((await response.json()).reply);
+```
+
+## Build and test
+
+```sh
+mvn -f rest-api/pom.xml verify
+java -jar rest-api/target/smart-integration-rest-api-1.0.0-SNAPSHOT.jar
+```
+
+The tests start the REST API on a random port and call it over HTTP. Local mock gateways exercise chat history, WhatsApp acceptance, validation, and error responses without sending real messages or requiring provider accounts.

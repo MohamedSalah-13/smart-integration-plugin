@@ -1,0 +1,22 @@
+server:
+  address: 127.0.0.1
+spring:
+  mvc:
+    problemdetails:
+      enabled: true
+smart-integration:
+  ai:
+    provider: local
+    timeout: 60s
+
+---
+spring:
+  config:
+    activate:
+      on-profile: whatsapp
+smart-integration:
+  whatsapp:
+    provider: ${WHATSAPP_PROVIDER:generic}
+    endpoint: ${WHATSAPP_URL:}
+    token: ${WHATSAPP_TOKEN:}
+    timeout: 10s

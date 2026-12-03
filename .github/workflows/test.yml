@@ -36,6 +36,10 @@ jobs:
         working-directory: examples/spring-boot-order-notifications
         run: mvn --batch-mode --no-transfer-progress verify
 
+      - name: Verify standalone REST API
+        working-directory: rest-api
+        run: mvn --batch-mode --no-transfer-progress verify
+
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -46,4 +50,5 @@ jobs:
             examples/order-notifications/target/surefire-reports/
             spring-boot-starter/target/surefire-reports/
             examples/spring-boot-order-notifications/target/surefire-reports/
+            rest-api/target/surefire-reports/
           if-no-files-found: ignore

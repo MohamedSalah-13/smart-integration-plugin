@@ -84,6 +84,16 @@ String replyForUser = client.askAI(phoneNumber, "Summarize my last order.");
 client.clearAIChat(phoneNumber); // Start a fresh conversation for this user.
 ```
 
+## REST API for Python, .NET, and Node.js
+
+Try chat without Ollama or an API key using the local demo on port `8083`. It echoes the current and previous messages from the same session.
+
+```sh
+mvn -f rest-api/pom.xml spring-boot:run "-Dspring-boot.run.profiles=demo"
+```
+
+Run the standalone HTTP service to call AI chat and send WhatsApp messages from another language. Start it with `mvn -f rest-api/pom.xml spring-boot:run`, then POST JSON to `/api/v1/ai/chat` or `/api/v1/whatsapp/messages`. The WhatsApp route requires the messaging profile and provider credentials. [Setup and client examples](rest-api/README.md)
+
 ## Spring Boot Starter
 
 ![Spring Boot binds application.yml to a SmartIntegrationClient bean](docs/images/spring-boot-configuration.png)

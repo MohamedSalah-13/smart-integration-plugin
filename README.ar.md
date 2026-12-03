@@ -84,6 +84,16 @@ String replyForUser = client.askAI(phoneNumber, "ابعتلي ملخص الطل�
 client.clearAIChat(phoneNumber); // "ابدأ من جديد"
 ```
 
+## REST API لـPython و.NET وNode.js
+
+لتجربة المحادثة من غير Ollama أو مفتاح API، شغّل الأمر التالي من جذر المشروع. افتح نافذة ثانية وأرسل طلبات المحادثة على المنفذ `8083`. الرد التجريبي يعرض رسالتك والرسالة السابقة من نفس الجلسة.
+
+```sh
+mvn -f rest-api/pom.xml spring-boot:run "-Dspring-boot.run.profiles=demo"
+```
+
+لتشغيل خدمة HTTP المستقلة نفّذ `mvn -f rest-api/pom.xml spring-boot:run` من جذر المستودع. ابعت طلب JSON إلى `/api/v1/ai/chat` ومعه `sessionId` و`message`. لإرسال واتساب، فعّل بروفايل `whatsapp` واضبط رابط المزوّد والتوكن على السيرفر، ثم ابعت `phone` و`message` إلى `/api/v1/whatsapp/messages`. [دليل التشغيل وأمثلة باللغات الثلاث](rest-api/README.md)
+
 ## Spring Boot Starter
 
 ![يضبط Spring Boot العميل من application.yml ويتيحه للحقن](docs/images/spring-boot-configuration.png)
