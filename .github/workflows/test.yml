@@ -28,6 +28,14 @@ jobs:
         working-directory: examples/order-notifications
         run: mvn --batch-mode --no-transfer-progress verify
 
+      - name: Test and install the Spring Boot starter
+        working-directory: spring-boot-starter
+        run: mvn --batch-mode --no-transfer-progress install
+
+      - name: Verify the Spring Boot example
+        working-directory: examples/spring-boot-order-notifications
+        run: mvn --batch-mode --no-transfer-progress verify
+
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -36,4 +44,6 @@ jobs:
           path: |
             target/surefire-reports/
             examples/order-notifications/target/surefire-reports/
+            spring-boot-starter/target/surefire-reports/
+            examples/spring-boot-order-notifications/target/surefire-reports/
           if-no-files-found: ignore

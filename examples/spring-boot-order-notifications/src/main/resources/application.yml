@@ -1,0 +1,12 @@
+smart-integration:
+  ai:
+    provider: local
+    endpoint: ${OLLAMA_CHAT_URL:http://localhost:11434/api/chat}
+    model: llama3.1
+    timeout: 45s
+    system-prompt: Write a short customer notification based on the order status.
+  whatsapp:
+    provider: generic
+    endpoint: ${WHATSAPP_URL:}
+    token: ${WHATSAPP_TOKEN:}
+    timeout: 5s

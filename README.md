@@ -4,9 +4,11 @@
 
 [![Maven Central](https://img.shields.io/maven-central/v/io.github.mohamedsalah-13/smart-integration-plugin)](https://central.sonatype.com/artifact/io.github.mohamedsalah-13/smart-integration-plugin)
 
-[![CI](https://github.com/MohamedSalah-13/smart-integration-plugin/actions/workflows/test.yml/badge.svg)](https://github.com/MohamedSalah-13/smart-integration-plugin/actions/workflows/test.yml) ![Java](https://img.shields.io/badge/Java-21-ED8B00?logo=openjdk&logoColor=white) ![AI](https://img.shields.io/badge/AI-OpenAI%20·%20Gemini%20·%20Claude%20·%20Ollama-412991?logo=openai&logoColor=white) ![WhatsApp](https://img.shields.io/badge/WhatsApp-API-25D366?logo=whatsapp&logoColor=white) ![License](https://img.shields.io/badge/License-MIT-yellow)
+[![CI](https://github.com/MohamedSalah-13/smart-integration-plugin/actions/workflows/test.yml/badge.svg)](https://github.com/MohamedSalah-13/smart-integration-plugin/actions/workflows/test.yml) ![Java](https://img.shields.io/badge/Java-21-ED8B00?logo=openjdk&logoColor=white) ![AI](https://img.shields.io/badge/AI-OpenAI%20·%20Gemini%20·%20Claude%20·%20Ollama-412991?logo=openai&logoColor=white) ![WhatsApp](https://img.shields.io/badge/WhatsApp-API-25D366?logo=whatsapp&logoColor=white) [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
-Smart Integration Plugin is a Java library for chat and WhatsApp messaging. Configure either service on the same client.
+## About
+
+Smart Integration Plugin is a Java library for chat and WhatsApp messaging. Configure either service on the same client. Spring Boot applications can use the optional starter to configure and inject the client.
 
 - **AI chat** supports OpenAI, Google Gemini, Anthropic Claude, Groq, and local models served by Ollama.
 - **WhatsApp messaging** supports UltraMsg, Meta Cloud API, WaSenderAPI, and gateways that accept JSON with Bearer authentication.
@@ -20,7 +22,7 @@ The library is built with Java 21 and Maven.
 
 ## Installation
 
-Version **1.1.0** is available on [Maven Central](https://central.sonatype.com/artifact/io.github.mohamedsalah-13/smart-integration-plugin/1.1.0).
+Version **1.2.0** is available on [Maven Central](https://central.sonatype.com/artifact/io.github.mohamedsalah-13/smart-integration-plugin/1.2.0).
 
 ### Maven
 
@@ -30,7 +32,7 @@ Add the dependency inside `<dependencies>` in your project's `pom.xml`.
 <dependency>
     <groupId>io.github.mohamedsalah-13</groupId>
     <artifactId>smart-integration-plugin</artifactId>
-    <version>1.1.0</version>
+    <version>1.2.0</version>
 </dependency>
 ```
 
@@ -44,7 +46,7 @@ repositories {
 }
 
 dependencies {
-    implementation("io.github.mohamedsalah-13:smart-integration-plugin:1.1.0")
+    implementation("io.github.mohamedsalah-13:smart-integration-plugin:1.2.0")
 }
 ```
 
@@ -80,6 +82,47 @@ String reply = client.askAI("What is the capital of Egypt?");
 // Give each user a separate session in a multi-user bot.
 String replyForUser = client.askAI(phoneNumber, "Summarize my last order.");
 client.clearAIChat(phoneNumber); // Start a fresh conversation for this user.
+```
+
+## Spring Boot Starter
+
+![Spring Boot binds application.yml to a SmartIntegrationClient bean](docs/images/spring-boot-configuration.png)
+
+Add the [starter](https://central.sonatype.com/artifact/io.github.mohamedsalah-13/smart-integration-spring-boot-starter/1.2.0) to your Java 21 and Spring Boot 3.5 application's dependencies.
+
+```xml
+<dependency>
+    <groupId>io.github.mohamedsalah-13</groupId>
+    <artifactId>smart-integration-spring-boot-starter</artifactId>
+    <version>1.2.0</version>
+</dependency>
+```
+
+Configure the providers you need in `application.yml`.
+
+```yaml
+smart-integration:
+  ai:
+    provider: openai
+    api-key: ${OPENAI_API_KEY:}
+    model: gpt-4o-mini
+    system-prompt: Write a short customer notification.
+    timeout: 30s
+  whatsapp:
+    provider: generic
+    endpoint: ${WHATSAPP_URL:}
+    token: ${WHATSAPP_TOKEN:}
+    timeout: 5s
+```
+
+Omit either section if your application only uses one service. AI accepts an optional full `endpoint` override. With `provider: local`, Ollama can run without an API key. WhatsApp requires the full send endpoint and token. Spring Boot creates a `SmartIntegrationClient` bean for constructor injection. An application-defined bean of the same type takes precedence.
+
+![A ready order goes through the AI provider and then the WhatsApp provider](docs/images/order-notifications-flow.png)
+
+The [Spring Boot order notifications example](examples/spring-boot-order-notifications/src/main/java/example/bootorders/OrderNotificationService.java) injects the client in a service and configures Ollama and a WhatsApp gateway in [application.yml](examples/spring-boot-order-notifications/src/main/resources/application.yml). Its test starts the application and uses local HTTP endpoints, so it runs without provider accounts.
+
+```bash
+mvn -f examples/spring-boot-order-notifications/pom.xml verify
 ```
 
 ## Add your own provider
@@ -163,7 +206,7 @@ The tests cover provider payloads, failures, and concurrent access to chat histo
 mvn package
 ```
 
-This produces `target/smart-integration-plugin-1.1.0.jar`.
+This produces `target/smart-integration-plugin-1.2.0.jar`.
 
 ## Publishing to Maven Central
 
@@ -182,10 +225,10 @@ This produces `target/smart-integration-plugin-1.1.0.jar`.
 
 ### Publish a release
 
-Update the library version and the example's dependency version, push the changes, and publish a GitHub release from that commit. The tag must match the new version and may include a leading `v`. [Create a release](https://github.com/MohamedSalah-13/smart-integration-plugin/releases/new)
+Update the versions in the library, starter, and example POMs, push the changes, and publish a GitHub release from that commit. The tag must match the new version and may include a leading `v`. [Create a release](https://github.com/MohamedSalah-13/smart-integration-plugin/releases/new)
 
-GitHub Actions checks the tag against the POM version and tests both the library and the standalone consumer. It signs the library JAR, sources, Javadoc, and POM, uploads the bundle to Central, and waits for the deployment to reach `published`. [Release workflow](https://github.com/MohamedSalah-13/smart-integration-plugin/actions/workflows/publish.yml) · [Central deployments](https://central.sonatype.com/publishing/deployments)
+GitHub Actions checks the tag against the POM version and tests both the library and the standalone consumer. It signs and publishes both artifacts with their sources and Javadoc. Once Central has published them, it runs the Spring Boot example against a fresh Maven repository. [Release workflow](https://github.com/MohamedSalah-13/smart-integration-plugin/actions/workflows/publish.yml) · [Central deployments](https://central.sonatype.com/publishing/deployments)
 
 ## License
 
-This project is licensed under the [MIT License](LICENSE).
+This project is licensed under the [Apache License 2.0](LICENSE).

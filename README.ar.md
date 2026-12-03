@@ -4,9 +4,11 @@
 
 [![Maven Central](https://img.shields.io/maven-central/v/io.github.mohamedsalah-13/smart-integration-plugin)](https://central.sonatype.com/artifact/io.github.mohamedsalah-13/smart-integration-plugin)
 
-[![CI](https://github.com/MohamedSalah-13/smart-integration-plugin/actions/workflows/test.yml/badge.svg)](https://github.com/MohamedSalah-13/smart-integration-plugin/actions/workflows/test.yml) ![Java](https://img.shields.io/badge/Java-21-ED8B00?logo=openjdk&logoColor=white) ![AI](https://img.shields.io/badge/AI-OpenAI%20·%20Gemini%20·%20Claude%20·%20Ollama-412991?logo=openai&logoColor=white) ![WhatsApp](https://img.shields.io/badge/WhatsApp-API-25D366?logo=whatsapp&logoColor=white) ![License](https://img.shields.io/badge/License-MIT-yellow)
+[![CI](https://github.com/MohamedSalah-13/smart-integration-plugin/actions/workflows/test.yml/badge.svg)](https://github.com/MohamedSalah-13/smart-integration-plugin/actions/workflows/test.yml) ![Java](https://img.shields.io/badge/Java-21-ED8B00?logo=openjdk&logoColor=white) ![AI](https://img.shields.io/badge/AI-OpenAI%20·%20Gemini%20·%20Claude%20·%20Ollama-412991?logo=openai&logoColor=white) ![WhatsApp](https://img.shields.io/badge/WhatsApp-API-25D366?logo=whatsapp&logoColor=white) [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
-مكتبة (plugin) بجافا بتضاف كـ dependency لأي مشروع، وبتوفر واجهة موحّدة للتعامل مع:
+## عن المشروع
+
+مكتبة Java بتوفر واجهة موحّدة للذكاء الاصطناعي وواتساب، ومعها Spring Boot Starter اختياري لضبط العميل وحقنه من التطبيق.
 
 - **الذكاء الاصطناعي**: OpenAI, Google Gemini, Anthropic (Claude), Groq, أو موديل محلي عبر Ollama — بنفس الكود بغض النظر عن الـ provider.
 - **واتساب**: إرسال رسائل نصية عبر UltraMsg, Meta Cloud API, WaSenderAPI, أو أي provider تاني بيستخدم JSON + Bearer token (Generic).
@@ -20,7 +22,7 @@
 
 ## التثبيت
 
-الإصدار **1.1.0** متاح على [Maven Central](https://central.sonatype.com/artifact/io.github.mohamedsalah-13/smart-integration-plugin/1.1.0).
+الإصدار **1.2.0** متاح على [Maven Central](https://central.sonatype.com/artifact/io.github.mohamedsalah-13/smart-integration-plugin/1.2.0).
 
 ### Maven
 
@@ -30,7 +32,7 @@
 <dependency>
     <groupId>io.github.mohamedsalah-13</groupId>
     <artifactId>smart-integration-plugin</artifactId>
-    <version>1.1.0</version>
+    <version>1.2.0</version>
 </dependency>
 ```
 
@@ -44,7 +46,7 @@ repositories {
 }
 
 dependencies {
-    implementation("io.github.mohamedsalah-13:smart-integration-plugin:1.1.0")
+    implementation("io.github.mohamedsalah-13:smart-integration-plugin:1.2.0")
 }
 ```
 
@@ -82,7 +84,48 @@ String replyForUser = client.askAI(phoneNumber, "ابعتلي ملخص الطل�
 client.clearAIChat(phoneNumber); // "ابدأ من جديد"
 ```
 
-## إضافة مزوّد من مشروعك في 1.1
+## Spring Boot Starter
+
+![يضبط Spring Boot العميل من application.yml ويتيحه للحقن](docs/images/spring-boot-configuration.png)
+
+أضف [حزمة الـStarter](https://central.sonatype.com/artifact/io.github.mohamedsalah-13/smart-integration-spring-boot-starter/1.2.0) إلى تطبيق يستخدم Java 21 وSpring Boot 3.5.
+
+```xml
+<dependency>
+    <groupId>io.github.mohamedsalah-13</groupId>
+    <artifactId>smart-integration-spring-boot-starter</artifactId>
+    <version>1.2.0</version>
+</dependency>
+```
+
+اضبط المزوّدين اللي تحتاجهم في `application.yml`.
+
+```yaml
+smart-integration:
+  ai:
+    provider: openai
+    api-key: ${OPENAI_API_KEY:}
+    model: gpt-4o-mini
+    system-prompt: Write a short customer notification.
+    timeout: 30s
+  whatsapp:
+    provider: generic
+    endpoint: ${WHATSAPP_URL:}
+    token: ${WHATSAPP_TOKEN:}
+    timeout: 5s
+```
+
+لو بتستخدم خدمة واحدة، احذف قسم الخدمة التانية. تقدر تضيف `endpoint` كامل للـAI، ومع `provider: local` يشتغل Ollama من غير API key. واتساب يحتاج رابط الإرسال الكامل والتوكن. Spring Boot بيجهّز `SmartIntegrationClient` للحقن في الـconstructor. لو التطبيق عرّف Bean من النوع نفسه، بيستخدمه.
+
+![عند جاهزية الطلب يصيغ مزوّد AI الإشعار ويرسله مزوّد واتساب](docs/images/order-notifications-flow.png)
+
+[مثال إشعارات الطلبات بـSpring Boot](examples/spring-boot-order-notifications/src/main/java/example/bootorders/OrderNotificationService.java) بيحقن العميل داخل الخدمة وبيضبط Ollama وبوابة واتساب في [application.yml](examples/spring-boot-order-notifications/src/main/resources/application.yml). الاختبار بيشغّل التطبيق مع بوابات HTTP محلية من غير حسابات عند المزوّدين.
+
+```bash
+mvn -f examples/spring-boot-order-notifications/pom.xml verify
+```
+
+## إضافة مزوّد من مشروعك
 
 مثال [إشعارات الطلبات](examples/order-notifications/src/main/java/example/orders/OrderNotifications.java) عبارة عن مشروع Maven مستقل. لما الطلب يبقى جاهز للاستلام، التطبيق يطلب من خدمة الشركة صياغة الإشعار، ثم يرسله لرقم العميل عبر بوابة الشركة. المزوّدان متعرّفان في كود التطبيق. إعداد العميل داخل المثال بيستخدم:
 
@@ -163,7 +206,7 @@ mvn test
 mvn package
 ```
 
-بينتج `target/smart-integration-plugin-1.1.0.jar`.
+بينتج `target/smart-integration-plugin-1.2.0.jar`.
 
 ## نشر إصدار على Maven Central
 
@@ -182,10 +225,10 @@ mvn package
 
 ### نشر إصدار جديد
 
-حدّث رقم النسخة في المكتبة والمثال وارفع التغييرات، ثم انشر GitHub Release من الـcommit المطلوب بتاج يطابق النسخة الجديدة. التاج يقبل البادئة `v`. [إنشاء GitHub Release](https://github.com/MohamedSalah-13/smart-integration-plugin/releases/new)
+حدّث رقم النسخة في ملفات Maven للمكتبة والـStarter والأمثلة وارفع التغييرات، ثم انشر GitHub Release من الـcommit المطلوب بتاج يطابق النسخة الجديدة. التاج يقبل البادئة `v`. [إنشاء GitHub Release](https://github.com/MohamedSalah-13/smart-integration-plugin/releases/new)
 
-عند نشر الـRelease، تتحقق GitHub Actions من تطابق التاج مع نسخة الـPOM، وتختبر المكتبة والمشروع المستقل. بعد ذلك توقّع الـJAR والمصادر وJavadoc والـPOM، وترفع الحزمة إلى Central وتنتظر وصولها إلى حالة `published`. تقدر تتابع التنفيذ في [سجل النشر](https://github.com/MohamedSalah-13/smart-integration-plugin/actions/workflows/publish.yml) و[عمليات نشر Central](https://central.sonatype.com/publishing/deployments).
+عند نشر الـRelease، تتحقق GitHub Actions من تطابق التاج مع نسخة الـPOM، وتختبر المكتبة والمشروع المستقل. بعدها توقّع وتنشر الحزمتين مع ملفات المصادر وJavadoc. وبعد النشر تشغّل مثال Spring Boot بمخزن Maven فارغ للتحقق من التنزيل. تقدر تتابع التنفيذ في [سجل النشر](https://github.com/MohamedSalah-13/smart-integration-plugin/actions/workflows/publish.yml) و[عمليات نشر Central](https://central.sonatype.com/publishing/deployments).
 
 ## الرخصة
 
-المشروع مرخّص تحت [MIT License](LICENSE).
+المشروع مرخّص تحت [Apache License 2.0](LICENSE).
