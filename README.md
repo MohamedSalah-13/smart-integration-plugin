@@ -1,22 +1,30 @@
 # Smart Integration Plugin
 
+**English** | [العربية](README.ar.md)
+
+[![Maven Central](https://img.shields.io/maven-central/v/io.github.mohamedsalah-13/smart-integration-plugin)](https://central.sonatype.com/artifact/io.github.mohamedsalah-13/smart-integration-plugin)
+
 [![CI](https://github.com/MohamedSalah-13/smart-integration-plugin/actions/workflows/test.yml/badge.svg)](https://github.com/MohamedSalah-13/smart-integration-plugin/actions/workflows/test.yml) ![Java](https://img.shields.io/badge/Java-21-ED8B00?logo=openjdk&logoColor=white) ![AI](https://img.shields.io/badge/AI-OpenAI%20·%20Gemini%20·%20Claude%20·%20Ollama-412991?logo=openai&logoColor=white) ![WhatsApp](https://img.shields.io/badge/WhatsApp-API-25D366?logo=whatsapp&logoColor=white) ![License](https://img.shields.io/badge/License-MIT-yellow)
 
-مكتبة (plugin) بجافا بتضاف كـ dependency لأي مشروع، وبتوفر واجهة موحّدة للتعامل مع:
+Smart Integration Plugin is a Java library for chat and WhatsApp messaging. Configure either service on the same client.
 
-- **الذكاء الاصطناعي**: OpenAI, Google Gemini, Anthropic (Claude), Groq, أو موديل محلي عبر Ollama — بنفس الكود بغض النظر عن الـ provider.
-- **واتساب**: إرسال رسائل نصية عبر UltraMsg, Meta Cloud API, WaSenderAPI, أو أي provider تاني بيستخدم JSON + Bearer token (Generic).
+- **AI chat** supports OpenAI, Google Gemini, Anthropic Claude, Groq, and local models served by Ollama.
+- **WhatsApp messaging** supports UltraMsg, Meta Cloud API, WaSenderAPI, and gateways that accept JSON with Bearer authentication.
 
-مبني بـ Java 21 و Maven.
+The library is built with Java 21 and Maven.
 
-## المتطلبات
+## Requirements
 
 - Java 21+
-- Maven 3.6+
+- Maven or Gradle to consume the library. Building the library and running the example require Maven 3.6+.
 
-## التثبيت
+## Installation
 
-بعد اكتمال نشر الإصدار على Maven Central، أضف الاعتمادية دي في `pom.xml` بتاع مشروعك:
+Version **1.1.0** is available on [Maven Central](https://central.sonatype.com/artifact/io.github.mohamedsalah-13/smart-integration-plugin/1.1.0).
+
+### Maven
+
+Add the dependency inside `<dependencies>` in your project's `pom.xml`.
 
 ```xml
 <dependency>
@@ -26,11 +34,25 @@
 </dependency>
 ```
 
-في Gradle استخدم `mavenCentral()` ضمن `repositories` وأضف `implementation("io.github.mohamedsalah-13:smart-integration-plugin:1.1.0")`. لو مشروعك كان بيستخدم النسخة المحلية ذات الـgroupId القديم `com.smart.integration`، حدّث إحداثيات الاعتمادية. استيرادات Java تفضل تبدأ بـ`com.smart.integration`.
+### Gradle
 
-> المكتبة بتستخدم `slf4j-api` فقط (بدون implementation)، فلو عايز تشوف الـ logs، ضيف backend من اختيارك (logback, slf4j-simple, ...) في مشروعك.
+Declare Maven Central in your repositories and add the dependency to your module. This syntax works in both `build.gradle` and `build.gradle.kts`.
 
-## الاستخدام السريع
+```kotlin
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    implementation("io.github.mohamedsalah-13:smart-integration-plugin:1.1.0")
+}
+```
+
+If you used the locally installed library under the old group ID `com.smart.integration`, update the dependency coordinates. Java imports still start with `com.smart.integration`.
+
+> The library uses the SLF4J API. To see its logs, configure a logging backend such as Logback or slf4j-simple in your application.
+
+## Quick start
 
 ```java
 import com.smart.integration.SmartIntegrationClient;
@@ -39,35 +61,35 @@ import com.smart.integration.whatsapp.WhatsAppProvider;
 
 SmartIntegrationClient client = new SmartIntegrationClient.Builder()
         .withAI(AIProvider.OPENAI, System.getenv("OPENAI_API_KEY"))
-        .withAIModel("gpt-4o-mini")               // اختياري، لكن موصى به (راجع ملاحظة الموديلات تحت)
-        .withSystemPrompt("أنت مساعد ذكي. أجب باختصار.")
+        .withAIModel("gpt-4o-mini") // Optional model override
+        .withSystemPrompt("You are a helpful assistant. Keep replies short.")
         .withWhatsApp(WhatsAppProvider.ULTRAMSG,
                 "https://api.ultramsg.com/instanceXXXX/messages/chat",
                 System.getenv("ULTRAMSG_TOKEN"))
         .build();
 
-// إرسال رسالة واتساب
-var result = client.sendWhatsAppMessage("+201234567890", "أهلاً بيك!");
+String phoneNumber = "+201234567890";
+var result = client.sendWhatsAppMessage(phoneNumber, "Welcome!");
 if (!result.success()) {
-    System.err.println("فشل إرسال واتساب، كود الحالة " + result.statusCode());
+    System.err.println("WhatsApp send failed with status " + result.statusCode());
 }
 
-// سؤال الذكاء الاصطناعي (جلسة واحدة مشتركة - مناسب لتطبيق ذو مستخدم واحد)
-String reply = client.askAI("ما هي عاصمة مصر؟");
+// Use the default session for a single-user application.
+String reply = client.askAI("What is the capital of Egypt?");
 
-// أو جلسة مستقلة لكل مستخدم (مناسب لبوت واتساب بيخدم أكتر من رقم في نفس الوقت)
-String replyForUser = client.askAI(phoneNumber, "ابعتلي ملخص الطلب اللي فات");
-client.clearAIChat(phoneNumber); // "ابدأ من جديد"
+// Give each user a separate session in a multi-user bot.
+String replyForUser = client.askAI(phoneNumber, "Summarize my last order.");
+client.clearAIChat(phoneNumber); // Start a fresh conversation for this user.
 ```
 
-## إضافة مزوّد من مشروعك في 1.1
+## Add your own provider
 
-مثال [إشعارات الطلبات](examples/order-notifications/src/main/java/example/orders/OrderNotifications.java) عبارة عن مشروع Maven مستقل. لما الطلب يبقى جاهز للاستلام، التطبيق يطلب من خدمة الشركة صياغة الإشعار، ثم يرسله لرقم العميل عبر بوابة الشركة. المزوّدان متعرّفان في كود التطبيق. إعداد العميل داخل المثال بيستخدم:
+The standalone [order notifications example](examples/order-notifications/src/main/java/example/orders/OrderNotifications.java) uses two providers defined in the consuming application. When an order is ready for pickup, its AI gateway writes a notification and its WhatsApp gateway sends it to the customer.
 
 ```java
 var client = new SmartIntegrationClient.Builder()
         .withAIProvider(new OrderChatProvider(aiKey))
-        .withAIEndpoint(aiUrl)                     // URI كامل، شامل مسار العملية
+        .withAIEndpoint(aiUrl) // Full URI, including the operation path
         .withAITimeout(Duration.ofSeconds(8))
         .withAIModel("order-writer")
         .withWhatsAppSender(OrderSender::new, messagingUrl.toString(), messagingToken)
@@ -75,10 +97,10 @@ var client = new SmartIntegrationClient.Builder()
         .build();
 ```
 
-- **AI** — نفّذ `ChatProvider.reply(ChatRequest)`. الطلب فيه الموديل ونسخة للقراءة من الرسائل بالترتيب، والمكتبة بتدير تاريخ الجلسة. استخدم `request.newHttpRequest()` للحصول على طلب HTTP بالرابط والمهلة المحدّدين، ثم أضف ترويسات المصادقة وصيغة البيانات الخاصة بخدمتك. لو بتستخدم SDK مختلف، مرّر له `endpoint()` و`timeout()`. لو التطبيق ما حدّدش موديل، المزوّد المخصّص بيستقبل `null` ويقدر يختار الموديل الافتراضي.
-- **واتساب** — نفّذ `WhatsAppSender` لو الخدمة ليها بروتوكول خاص، أو ورّث من `AbstractJsonWhatsAppSender` وخصّص `buildPayload` لو بتستخدم JSON وBearer. الـBuilder بينادي دالة الإنشاء مرة لكل عميل وبيمرّر لها المهلة. الـsender المخصّص مسؤول عن تطبيقها. المثال بيمرّرها إلى `super(timeout)`.
+- **AI**. Implement `ChatProvider.reply(ChatRequest)`. The request contains the model and a read-only, ordered list of messages. The library manages session history. Use `request.newHttpRequest()` to apply the configured endpoint and timeout, then add the authentication headers and payload your service expects. If you use another SDK, pass it `endpoint()` and `timeout()`. A custom provider receives a null model when the application leaves it unspecified and can supply its own default.
+- **WhatsApp**. Implement `WhatsAppSender` for a custom protocol. For a JSON gateway with Bearer authentication, extend `AbstractJsonWhatsAppSender` and override `buildPayload`. The builder calls the sender factory once per client and passes it the request timeout. The sender must apply that timeout, as the example does with `super(timeout)`.
 
-تقدر تغيّر إعدادات مزوّد مدمج بنفس الطريقة. مثلًا لتشغيل Ollama على خادم الشبكة الداخلية:
+You can also configure built-in providers. For example, connect to an Ollama server on your internal network with the following settings.
 
 ```java
 var localAI = new SmartIntegrationClient.Builder()
@@ -88,83 +110,82 @@ var localAI = new SmartIntegrationClient.Builder()
         .build();
 ```
 
-المهلة تخص طلب HTTP الواحد لكل خدمة. القيم الافتراضية 60 ثانية للـAI و120 ثانية لـOllama، و15 ثانية لواتساب و20 ثانية لـUltraMsg. مزوّد AI مخصّص يحتاج رابطًا كاملًا عند بناء العميل. في واتساب، الرابط بيتحدّد مع اختيار المزوّد.
+Timeouts apply to individual HTTP requests. AI requests default to 60 seconds, or 120 seconds for Ollama. WhatsApp requests default to 15 seconds, or 20 seconds for UltraMsg. Set the full endpoint URI when building a client with a custom AI provider. For WhatsApp, supply the URL when registering the sender or selecting the provider.
 
-لتشغيل المثال واختباراته من جذر المستودع:
+Run the standalone example and its tests from the repository root.
 
 ```bash
-mvn install
 mvn -f examples/order-notifications/pom.xml verify
 ```
 
-الأمر الثاني بيبني التطبيق من ملف Maven الخاص به وبيستخدم الـJAR المثبّت. [اختبارات التطبيق](examples/order-notifications/src/test/java/example/orders/OrderNotificationsTest.java) بتشغّل السيناريو كاملًا بخادمين منطقيين على HTTP محلي، وبتختبر ردود الخدمة البطيئة من غير حسابات أو مفاتيح حقيقية.
+Maven downloads the published library from Central on the first run. The [consumer tests](examples/order-notifications/src/test/java/example/orders/OrderNotificationsTest.java) exercise the notification flow and slow responses against a local HTTP server using test credentials.
 
-## مزودو الذكاء الاصطناعي (`AIProvider`)
+## AI providers (`AIProvider`)
 
-| القيمة | الوصف | مفتاح مطلوب؟ |
+| Value | Service | API key required? |
 |---|---|---|
-| `OPENAI` | OpenAI Chat Completions | نعم |
-| `GOOGLE_GEMINI` | Google Gemini | نعم |
-| `ANTHROPIC` | Anthropic Claude | نعم |
-| `GROQ` | Groq (نفس شكل OpenAI) | نعم |
-| `LOCAL` | Ollama محلي (`localhost:11434`) | لأ |
+| `OPENAI` | OpenAI Chat Completions | Yes |
+| `GOOGLE_GEMINI` | Google Gemini | Yes |
+| `ANTHROPIC` | Anthropic Claude | Yes |
+| `GROQ` | Groq's OpenAI-compatible API | Yes |
+| `LOCAL` | Local Ollama instance (`localhost:11434`) | No |
 
-**ملاحظة مهمة**: الموديلات الافتراضية في `AIProvider` (زي `gpt-4o-mini`) بتتقادم أو تتوقف بمرور الوقت من جهة المزوّد. يُفضّل دايمًا تحديد موديل صريح عن طريق `withAIModel(...)` بدل الاعتماد على القيمة الافتراضية على المدى الطويل.
+Providers may retire default models over time. Use `withAIModel(...)` to select a model supported by your provider.
 
-كل جلسة بتحتفظ بآخر 10 أسئلة وإجاباتها المكتملة. الطلب التالي بيشمل التاريخ ده، ورسالة النظام لو موجودة، والسؤال الجديد. الطلب الفاشل بيسيب التاريخ زي ما هو. الحد محسوب بعدد الرسائل، وحجم النص بالتوكنز بيعتمد على محتواها والموديل.
+Each session retains the last 10 completed question-and-answer pairs. The next request includes those turns, the optional system prompt, and the new question. Failed requests leave the history intact. Token usage depends on the model and the length of the messages.
 
-كل عميل بيحتفظ بحد أقصى 1000 جلسة في الذاكرة. الجلسة بتنتهي بعد 30 دقيقة من الخمول، والتنظيف بيحصل عند طلب المحادثة التالي. عند امتلاء السعة بتخرج أقدم جلسة خاملة. لو كل الجلسات مشغولة، فتح جلسة جديدة بيرجع `AIServiceException` ويمكن إعادة المحاولة لاحقًا. الإرسال والمسح لنفس الجلسة بيتموا بالتتابع.
+Each client holds up to 1,000 sessions in memory. A session expires after 30 minutes of inactivity. Cleanup runs on the next chat request. At capacity, the client evicts the oldest idle session. If every session is busy, opening a new one throws `AIServiceException` and the caller can retry later. Sending a message and clearing history are serialized within each session.
 
-عند فشل طلب AI للمزوّد، سجل المكتبة بيشمل اسم المزوّد ومعرّف تتبّع مستقل، وكود HTTP إذا توفر. في واتساب، استخدم `statusCode()` في سجلات تطبيقك لأن `errorMessage()` ممكن يحتوي على تفاصيل رجّعها المزوّد.
+For built-in AI request failures, library logs include the provider, an independent request ID, and the HTTP status when available. For WhatsApp, log `statusCode()` in your application. The provider may include sensitive details in `errorMessage()`.
 
-## مزودو الواتساب (`WhatsAppProvider`)
+## WhatsApp providers (`WhatsAppProvider`)
 
-| القيمة | الوصف |
+| Value | Service |
 |---|---|
 | `ULTRAMSG` | UltraMsg (form-encoded) |
 | `META_CLOUD` | Meta Cloud API (WhatsApp Business) |
 | `WASENDER` | WaSenderAPI |
-| `GENERIC` | أي provider بيستخدم JSON + `Authorization: Bearer <token>` بحقلين `phone`/`message` |
+| `GENERIC` | JSON gateway accepting `phone` and `message` fields with an `Authorization: Bearer <token>` header |
 
-`sendWhatsAppMessage(phone, message)` بترجع `WhatsAppSender.SendResult` (`success`, `statusCode`, `errorMessage`) بدل ما ترمي استثناء، عشان تقدر تتعامل مع فشل الإرسال بسهولة.
+Check the `WhatsAppSender.SendResult` returned by `sendWhatsAppMessage(phone, message)` for the success flag, status code, and error message.
 
-## الاختبارات
+## Tests
 
 ```bash
 mvn test
 ```
 
-الاختبارات بتغطي الـ providers، بناء الـ payloads، حالات الفشل، وسلوكيات الـ concurrency الخاصة بالـ AI session history — كلها ضد سيرفر HTTP محلي وهمي (`com.sun.net.httpserver`)، من غير أي استدعاء شبكة حقيقي.
+The tests cover provider payloads, failures, and concurrent access to chat history. They use a local mock HTTP server (`com.sun.net.httpserver`) and run without live provider accounts.
 
-## البناء
+## Build
 
 ```bash
 mvn package
 ```
 
-بينتج `target/smart-integration-plugin-1.1.0.jar`.
+This produces `target/smart-integration-plugin-1.1.0.jar`.
 
-## نشر إصدار على Maven Central
+## Publishing to Maven Central
 
-### إعداد حساب الناشر مرة واحدة
+### One-time publisher setup
 
-1. سجّل الدخول إلى Central بحساب GitHub المالك للمستودع، وتأكد إن `io.github.mohamedsalah-13` ظاهر كـnamespace موثّق، ثم أنشئ **User Token** من البوابة. [تأكيد الـnamespace](https://central.sonatype.org/register/namespace/) · [إصدار التوكن](https://central.sonatype.org/publish/generate-portal-token/)
-2. جهّز مفتاح OpenPGP للتوقيع وانشر المفتاح **العام** على خادم مفاتيح مدعوم، مثل `keyserver.ubuntu.com`، حتى تتمكن Central من التحقق من التوقيعات. [دليل مفاتيح التوقيع](https://central.sonatype.org/publish/requirements/gpg/)
-3. أضف القيم التالية في [GitHub Actions secrets للمستودع](https://github.com/MohamedSalah-13/smart-integration-plugin/settings/secrets/actions).
+1. Sign in to Central with the repository owner's GitHub account, verify the `io.github.mohamedsalah-13` namespace, and generate a Portal user token. [Namespace verification](https://central.sonatype.org/register/namespace/) · [Generate a token](https://central.sonatype.org/publish/generate-portal-token/)
+2. Prepare an OpenPGP signing key and publish its public key to a supported keyserver, such as `keyserver.ubuntu.com`, so Central can verify signatures. [Signing key guide](https://central.sonatype.org/publish/requirements/gpg/)
+3. Add the following [repository secrets for GitHub Actions](https://github.com/MohamedSalah-13/smart-integration-plugin/settings/secrets/actions).
 
-| اسم السر | القيمة |
+| Secret | Value |
 |---|---|
-| `CENTRAL_USERNAME` | اسم المستخدم الذي ولّدته Central ضمن الـUser Token |
-| `CENTRAL_PASSWORD` | كلمة المرور التي ولّدتها Central مع نفس التوكن |
-| `MAVEN_GPG_KEY` | تصدير المفتاح الخاص بصيغة ASCII-armored كاملًا بأسطره، من `gpg --armor --export-secret-keys <fingerprint>` |
-| `MAVEN_GPG_PASSPHRASE` | عبارة مرور مفتاح التوقيع |
+| `CENTRAL_USERNAME` | Username generated with the Central user token |
+| `CENTRAL_PASSWORD` | Password generated with the same token |
+| `MAVEN_GPG_KEY` | Full ASCII-armored private key, including line breaks, exported with `gpg --armor --export-secret-keys <fingerprint>` |
+| `MAVEN_GPG_PASSPHRASE` | Passphrase for the signing key |
 
-### نشر 1.1.0 والإصدارات التالية
+### Publish a release
 
-ارفع تغييرات المكتبة وملف النشر، ثم انشر GitHub Release من الـcommit المطلوب بتاج `v1.1.0` أو `1.1.0`. للإصدارات التالية حدّث نسخة المكتبة والمثال وأنشئ Release بالتاج المطابق. [إنشاء GitHub Release](https://github.com/MohamedSalah-13/smart-integration-plugin/releases/new)
+Update the library version and the example's dependency version, push the changes, and publish a GitHub release from that commit. The tag must match the new version and may include a leading `v`. [Create a release](https://github.com/MohamedSalah-13/smart-integration-plugin/releases/new)
 
-عند نشر الـRelease، تتحقق GitHub Actions من تطابق التاج مع نسخة الـPOM، وتختبر المكتبة والمشروع المستقل. بعد ذلك توقّع الـJAR والمصادر وJavadoc والـPOM، وترفع الحزمة إلى Central وتنتظر وصولها إلى حالة `published`. تقدر تتابع التنفيذ في [سجل النشر](https://github.com/MohamedSalah-13/smart-integration-plugin/actions/workflows/publish.yml) و[عمليات نشر Central](https://central.sonatype.com/publishing/deployments).
+GitHub Actions checks the tag against the POM version and tests both the library and the standalone consumer. It signs the library JAR, sources, Javadoc, and POM, uploads the bundle to Central, and waits for the deployment to reach `published`. [Release workflow](https://github.com/MohamedSalah-13/smart-integration-plugin/actions/workflows/publish.yml) · [Central deployments](https://central.sonatype.com/publishing/deployments)
 
-## الرخصة
+## License
 
-المشروع مرخّص تحت [MIT License](LICENSE).
+This project is licensed under the [MIT License](LICENSE).
