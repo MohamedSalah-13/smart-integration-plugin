@@ -22,6 +22,13 @@ class DefaultConfigurationTest {
     }
 
     @Test
+    void whatsappPreviewIsUnavailableWithoutDemoProfile() {
+        var response = http.postForEntity("/demo/whatsapp/preview",
+                Map.of("orderId", "A-17", "phone", "+201000000000"), String.class);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+    }
+
+    @Test
     void whatsappWithoutAConfiguredProviderReturnsUnavailable() {
         var response = http.postForEntity("/api/v1/whatsapp/messages",
                 Map.of("phone", "123", "message", "hello"), String.class);

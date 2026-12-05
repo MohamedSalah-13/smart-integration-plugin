@@ -21,6 +21,26 @@ class DemoChatTest {
         var page = http.getForEntity("/demo", String.class);
         assertThat(page.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(page.getBody()).contains("lang=\"ar\"", "dir=\"rtl\"", "محادثة جديدة", "/api/v1/ai/chat");
+        assertThat(page.getBody()).contains("معاينة إشعار الاستلام", "/demo/whatsapp/preview")
+                .doesNotContain("/api/v1/whatsapp/messages");
+    }
+
+    @Test
+    void previewsOrderNoticeWithoutAWhatsAppAccount() {
+        var response = http.postForEntity("/demo/whatsapp/preview",
+                Map.of("orderId", " A-17 ", "phone", "+201000000000"), DemoPageController.WhatsAppPreview.class);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).isEqualTo(new DemoPageController.WhatsAppPreview(
+                "+201000000000", "طلبك رقم A-17 جاهز للاستلام.", true));
+    }
+
+    @Test
+    void rejectsInvalidPreviewData() {
+        for (var invalid : java.util.List.of(Map.of("orderId", " ", "phone", "+201000000000"),
+                Map.of("orderId", "A-17", "phone", "invalid"))) {
+            assertThat(http.postForEntity("/demo/whatsapp/preview", invalid, String.class).getStatusCode())
+                    .isEqualTo(HttpStatus.BAD_REQUEST);
+        }
     }
 
     @Test

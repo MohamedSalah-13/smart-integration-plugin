@@ -14,6 +14,8 @@ mvn -f rest-api/pom.xml spring-boot:run "-Dspring-boot.run.profiles=demo"
 
 Open [the Arabic chat page](http://127.0.0.1:8083/demo) in your browser. Select **محادثة جديدة** to start an independent session. The page is available only in the demo profile.
 
+Under **محاكاة إشعار واتساب**, enter an order ID and an international phone number, then select **معاينة إشعار الاستلام**. The local preview shows the recipient and pickup message. It requires no WhatsApp account and sends no messages.
+
 To try the same API in a second Windows terminal (Cmder with cmd.exe):
 
 ```cmd

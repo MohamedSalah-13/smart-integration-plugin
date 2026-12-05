@@ -26,6 +26,11 @@
   .row { display: flex; gap: .6rem; margin-top: .3rem; }
   input { flex: 1; min-width: 0; border: 1px solid #9cb5ae; }
   #status { min-height: 1.7em; margin: .35rem 0 0; }
+  #order-form { display: grid; gap: .45rem; }
+  #order-form h2 { margin: 0; font-size: 1.2rem; }
+  #order-form button { justify-self: start; margin-top: .5rem; }
+  #preview:not(:empty) { background: #ecf3ef; border-radius: 1rem; padding: 1rem; }
+  #preview { white-space: pre-line; overflow-wrap: anywhere; }
 </style>
 <main>
   <header>
@@ -33,13 +38,22 @@
     <button id="reset" type="button">محادثة جديدة</button>
   </header>
   <section id="chat" role="log" aria-label="رسائل المحادثة"></section>
-  <form>
+  <form id="chat-form">
     <label for="message">رسالتك</label>
     <div class="row">
       <input id="message" placeholder="اكتب رسالة للتجربة…" autocomplete="off" required>
       <button id="send">إرسال</button>
     </div>
     <p id="status" role="status"></p>
+  </form>
+  <form id="order-form">
+    <h2>محاكاة إشعار واتساب</h2>
+    <label for="order-id">رقم الطلب</label>
+    <input id="order-id" maxlength="64" placeholder="مثال: A-17" required>
+    <label for="phone">رقم المستلم بالصيغة الدولية</label>
+    <input id="phone" type="tel" dir="ltr" placeholder="+201000000000" pattern="[+][1-9][0-9]{6,14}" required>
+    <button>معاينة إشعار الاستلام</button>
+    <output id="preview" aria-live="polite"></output>
   </form>
 </main>
 <script>
@@ -66,7 +80,7 @@
     input.focus();
   };
 
-  document.querySelector('form').onsubmit = async event => {
+  document.querySelector('#chat-form').onsubmit = async event => {
     event.preventDefault();
     const message = input.value.trim();
     if (!message || send.disabled) return;
@@ -93,6 +107,35 @@
       }
     } finally {
       if (sessionId === currentSession) send.disabled = false;
+    }
+  };
+
+  const orderForm = document.querySelector('#order-form');
+  const preview = document.querySelector('#preview');
+  orderForm.onsubmit = async event => {
+    event.preventDefault();
+    const button = orderForm.querySelector('button');
+    if (button.disabled) return;
+    const orderId = document.querySelector('#order-id').value.trim();
+    if (!orderId) {
+      preview.textContent = 'أدخل رقم الطلب.';
+      return;
+    }
+    button.disabled = true;
+    preview.textContent = 'جارٍ تجهيز المعاينة…';
+    try {
+      const response = await fetch('/demo/whatsapp/preview', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({orderId, phone: document.querySelector('#phone').value})
+      });
+      if (!response.ok) throw new Error();
+      const {phone, message} = await response.json();
+      preview.textContent = 'محاكاة فقط — لم تُرسل رسالة\nالمستلم: \u2066' + phone + '\u2069\n' + message;
+    } catch {
+      preview.textContent = 'تعذّر تجهيز المعاينة. راجع بيانات الطلب وحاول مرة أخرى.';
+    } finally {
+      button.disabled = false;
     }
   };
 </script>
