@@ -25,8 +25,12 @@ class IntegrationController {
     record SendReceipt(boolean accepted, int providerStatusCode) {}
 
     @PostMapping(path = "/ai/chat", consumes = MediaType.APPLICATION_JSON_VALUE)
-    ChatReply chat(@Valid @RequestBody ChatRequest request) throws AIServiceException {
-        return new ChatReply(client.askAI(request.sessionId(), request.message()));
+    ChatReply chat(@Valid @RequestBody ChatRequest request,
+                   @RequestAttribute(value = ApplicationAuthentication.APP_ID, required = false) String app)
+            throws AIServiceException {
+        // Application IDs cannot contain ':'. The demo uses its own in-memory client.
+        String session = app == null ? request.sessionId() : app + ":" + request.sessionId();
+        return new ChatReply(client.askAI(session, request.message()));
     }
 
     @PostMapping(path = "/whatsapp/messages", consumes = MediaType.APPLICATION_JSON_VALUE)

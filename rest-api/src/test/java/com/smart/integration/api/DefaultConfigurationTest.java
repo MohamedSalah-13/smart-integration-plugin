@@ -10,7 +10,8 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = "integration.api.keys.orders=test-default-key")
 class DefaultConfigurationTest {
     @Autowired TestRestTemplate http;
 
@@ -30,8 +31,10 @@ class DefaultConfigurationTest {
 
     @Test
     void whatsappWithoutAConfiguredProviderReturnsUnavailable() {
+        var headers = new org.springframework.http.HttpHeaders();
+        headers.set("X-API-Key", "test-default-key");
         var response = http.postForEntity("/api/v1/whatsapp/messages",
-                Map.of("phone", "123", "message", "hello"), String.class);
+                new org.springframework.http.HttpEntity<>(Map.of("phone", "123", "message", "hello"), headers), String.class);
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
         assertThat(response.getBody()).contains("Service is not configured");
     }

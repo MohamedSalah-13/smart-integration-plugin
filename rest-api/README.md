@@ -39,7 +39,21 @@ From the repository root, start the API with Maven. The default AI provider is O
 mvn -f rest-api/pom.xml spring-boot:run
 ```
 
-The API listens on `http://127.0.0.1:8080` and has no caller authentication. Use it from trusted processes on the same machine. For access across machines, put an authenticated HTTPS gateway in front of it and scope session IDs to the authenticated caller.
+The API listens on `http://127.0.0.1:8080`. In this source version, both chat and WhatsApp require an application key outside the local `demo` profile. Use HTTPS when accessing the API across machines.
+
+### Application keys
+
+Before starting the server, set one unique random secret per application. For example, use the environment variables `INTEGRATION_API_KEYS_ORDERS` and `INTEGRATION_API_KEYS_SUPPORT` for two applications. Alternatively, use an external Spring Boot configuration file with references to secrets:
+
+```yaml
+integration:
+  api:
+    keys:
+      orders: ${ORDERS_APP_KEY}
+      support: ${SUPPORT_APP_KEY}
+```
+
+Give each client only its own key. In the examples below, set the client's `APP_API_KEY` environment variable to that value. Send it in the `X-API-Key` header on every request. Missing or unknown keys return HTTP 401, including when no keys are configured. Session history is scoped to the configured application ID, so both clients can use the same `sessionId`. Keep the application ID when rotating its key. The local demo runs without keys.
 
 To enable WhatsApp, set these variables **before starting the service**. This PowerShell example assumes you have set `WHATSAPP_TOKEN` in your environment to your provider's actual token.
 
@@ -69,12 +83,13 @@ Invalid or blank required fields return HTTP 400. Provider failures return 502 w
 
 ```python
 import json
+import os
 from urllib.request import Request, urlopen
 
 request = Request(
     "http://127.0.0.1:8080/api/v1/ai/chat",
     data=json.dumps({"sessionId": "order-A17", "message": "Write a pickup reminder."}).encode(),
-    headers={"Content-Type": "application/json"},
+    headers={"Content-Type": "application/json", "X-API-Key": os.environ["APP_API_KEY"]},
 )
 with urlopen(request, timeout=70) as response:
     print(json.load(response)["reply"])
@@ -88,6 +103,7 @@ In a console project, enable the WhatsApp profile on the server and replace the 
 using System.Net.Http.Json;
 
 using var http = new HttpClient();
+http.DefaultRequestHeaders.Add("X-API-Key", Environment.GetEnvironmentVariable("APP_API_KEY"));
 using var response = await http.PostAsJsonAsync(
     "http://127.0.0.1:8080/api/v1/whatsapp/messages",
     new { phone = "+201111111111", message = "Your order is ready." });
@@ -102,7 +118,7 @@ Save as `chat.mjs` and run with Node.js 18+.
 ```javascript
 const response = await fetch("http://127.0.0.1:8080/api/v1/ai/chat", {
   method: "POST",
-  headers: { "Content-Type": "application/json" },
+  headers: { "Content-Type": "application/json", "X-API-Key": process.env.APP_API_KEY },
   body: JSON.stringify({ sessionId: "order-B21", message: "Write a pickup reminder." })
 });
 if (!response.ok) throw new Error(`Chat request failed: ${response.status}`);
