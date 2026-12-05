@@ -15,6 +15,13 @@ class DefaultConfigurationTest {
     @Autowired TestRestTemplate http;
 
     @Test
+    void demoPageIsUnavailableWithoutDemoProfile() {
+        for (String path : new String[]{"/demo", "/demo/chat.html"}) {
+            assertThat(http.getForEntity(path, String.class).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
+        }
+    }
+
+    @Test
     void whatsappWithoutAConfiguredProviderReturnsUnavailable() {
         var response = http.postForEntity("/api/v1/whatsapp/messages",
                 Map.of("phone", "123", "message", "hello"), String.class);

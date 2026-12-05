@@ -17,6 +17,13 @@ class DemoChatTest {
     @Autowired TestRestTemplate http;
 
     @Test
+    void servesArabicChatPage() {
+        var page = http.getForEntity("/demo", String.class);
+        assertThat(page.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(page.getBody()).contains("lang=\"ar\"", "dir=\"rtl\"", "محادثة جديدة", "/api/v1/ai/chat");
+    }
+
+    @Test
     void recallsOnlyThePreviousMessageFromTheSameSession() {
         assertThat(chat("order", "مرحبا")).isEqualTo("رد تجريبي محلي. رسالتك: مرحبا");
         assertThat(chat("another", "Hello")).isEqualTo("رد تجريبي محلي. رسالتك: Hello");

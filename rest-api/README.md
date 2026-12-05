@@ -12,7 +12,9 @@ From the repository root:
 mvn -f rest-api/pom.xml spring-boot:run "-Dspring-boot.run.profiles=demo"
 ```
 
-In a second Windows terminal (Cmder with cmd.exe):
+Open [the Arabic chat page](http://127.0.0.1:8083/demo) in your browser. Select **محادثة جديدة** to start an independent session. The page is available only in the demo profile.
+
+To try the same API in a second Windows terminal (Cmder with cmd.exe):
 
 ```cmd
 curl.exe -H "Content-Type: application/json" -d "{\"sessionId\":\"demo-1\",\"message\":\"Hello\"}" http://127.0.0.1:8083/api/v1/ai/chat

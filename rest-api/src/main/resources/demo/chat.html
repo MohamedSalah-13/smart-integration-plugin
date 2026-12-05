@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>المحادثة التجريبية</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #eef3f1; color: #173c37; font: 1rem/1.7 system-ui, sans-serif; }
+  main { max-width: 48rem; margin: 4vh auto; background: white; border: 1px solid #c8d8d2;
+    border-radius: 1.5rem; overflow: hidden; box-shadow: 0 12px 36px #173c3710; }
+  header, form { padding: 1.25rem clamp(1rem, 4vw, 2rem); }
+  header { background: #164d45; color: white; display: flex; flex-wrap: wrap; gap: 1rem;
+    align-items: center; justify-content: space-between; }
+  h1 { margin: 0; font-size: 1.5rem; }
+  header p { margin: .2rem 0 0; color: #dcf0e9; }
+  button, input { font: inherit; border-radius: .75rem; padding: .55rem 1rem; }
+  button { border: 1px solid transparent; background: #146453; color: white; cursor: pointer; }
+  header button { background: transparent; border-color: #9fc8bd; }
+  button:disabled { opacity: .65; }
+  #chat { height: clamp(15rem, 48vh, 32rem); overflow: auto; padding: 1rem; }
+  #chat:empty { background: radial-gradient(#d9e6e0 1px, transparent 1px) 0 0 / 15px 15px; }
+  #chat p { width: fit-content; max-width: 85%; white-space: pre-wrap; overflow-wrap: anywhere;
+    padding: .7rem 1rem; border-radius: 1rem; background: #ecf3ef; }
+  #chat .user { margin-inline-start: auto; background: #d9ece7; }
+  form { border-top: 1px solid #dce5e1; }
+  .row { display: flex; gap: .6rem; margin-top: .3rem; }
+  input { flex: 1; min-width: 0; border: 1px solid #9cb5ae; }
+  #status { min-height: 1.7em; margin: .35rem 0 0; }
+</style>
+<main>
+  <header>
+    <div><h1>المحادثة التجريبية</h1><p>رد محلي يعرض رسالتك ويتذكّر الرسالة السابقة.</p></div>
+    <button id="reset" type="button">محادثة جديدة</button>
+  </header>
+  <section id="chat" role="log" aria-label="رسائل المحادثة"></section>
+  <form>
+    <label for="message">رسالتك</label>
+    <div class="row">
+      <input id="message" placeholder="اكتب رسالة للتجربة…" autocomplete="off" required>
+      <button id="send">إرسال</button>
+    </div>
+    <p id="status" role="status"></p>
+  </form>
+</main>
+<script>
+  const chat = document.querySelector('#chat');
+  const input = document.querySelector('#message');
+  const send = document.querySelector('#send');
+  const statusLine = document.querySelector('#status');
+  let sessionId = crypto.randomUUID();
+
+  function appendMessage(text, fromUser) {
+    const bubble = document.createElement('p');
+    bubble.className = fromUser ? 'user' : 'reply';
+    bubble.textContent = text;
+    chat.append(bubble);
+    chat.scrollTop = chat.scrollHeight;
+  }
+
+  document.querySelector('#reset').onclick = () => {
+    sessionId = crypto.randomUUID();
+    chat.replaceChildren();
+    input.value = '';
+    send.disabled = false;
+    statusLine.textContent = 'بدأت محادثة جديدة.';
+    input.focus();
+  };
+
+  document.querySelector('form').onsubmit = async event => {
+    event.preventDefault();
+    const message = input.value.trim();
+    if (!message || send.disabled) return;
+    const currentSession = sessionId;
+    appendMessage(message, true);
+    input.value = '';
+    send.disabled = true;
+    statusLine.textContent = 'جارٍ إعداد الرد…';
+    try {
+      const response = await fetch('/api/v1/ai/chat', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({sessionId: currentSession, message})
+      });
+      if (!response.ok) throw new Error();
+      const {reply} = await response.json();
+      if (sessionId !== currentSession) return;
+      appendMessage(reply, false);
+      statusLine.textContent = '';
+    } catch {
+      if (sessionId === currentSession) {
+        statusLine.textContent = 'تعذّر استلام الرد. حاول إرسال الرسالة مرة أخرى.';
+        if (!input.value) input.value = message;
+      }
+    } finally {
+      if (sessionId === currentSession) send.disabled = false;
+    }
+  };
+</script>
+</html>

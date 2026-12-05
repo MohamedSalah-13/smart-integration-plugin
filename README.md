@@ -86,7 +86,7 @@ client.clearAIChat(phoneNumber); // Start a fresh conversation for this user.
 
 ## REST API for Python, .NET, and Node.js
 
-Try chat without Ollama or an API key using the local demo on port `8083`. It echoes the current and previous messages from the same session.
+Run the command below and open [the Arabic chat page](http://127.0.0.1:8083/demo) to try chat without Ollama or an API key. It echoes the current and previous messages from the same session.
 
 ```sh
 mvn -f rest-api/pom.xml spring-boot:run "-Dspring-boot.run.profiles=demo"
