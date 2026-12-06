@@ -22,7 +22,7 @@ The library is built with Java 21 and Maven.
 
 ## Installation
 
-Version **1.2.0** is available on [Maven Central](https://central.sonatype.com/artifact/io.github.mohamedsalah-13/smart-integration-plugin/1.2.0).
+Version **1.3.0** is available on [Maven Central](https://central.sonatype.com/artifact/io.github.mohamedsalah-13/smart-integration-plugin/1.3.0).
 
 ### Maven
 
@@ -32,7 +32,7 @@ Add the dependency inside `<dependencies>` in your project's `pom.xml`.
 <dependency>
     <groupId>io.github.mohamedsalah-13</groupId>
     <artifactId>smart-integration-plugin</artifactId>
-    <version>1.2.0</version>
+    <version>1.3.0</version>
 </dependency>
 ```
 
@@ -46,7 +46,7 @@ repositories {
 }
 
 dependencies {
-    implementation("io.github.mohamedsalah-13:smart-integration-plugin:1.2.0")
+    implementation("io.github.mohamedsalah-13:smart-integration-plugin:1.3.0")
 }
 ```
 
@@ -75,6 +75,7 @@ var result = client.sendWhatsAppMessage(phoneNumber, "Welcome!");
 if (!result.success()) {
     System.err.println("WhatsApp send failed with status " + result.statusCode());
 }
+String messageId = result.messageId(); // The provider's ID for the accepted message, when it returns one
 
 // Use the default session for a single-user application.
 String reply = client.askAI("What is the capital of Egypt?");
@@ -107,13 +108,13 @@ Run the standalone HTTP service to call AI chat and send WhatsApp messages from 
 
 ![Spring Boot binds application.yml to a SmartIntegrationClient bean](docs/images/spring-boot-configuration.png)
 
-Add the [starter](https://central.sonatype.com/artifact/io.github.mohamedsalah-13/smart-integration-spring-boot-starter/1.2.0) to your Java 21 and Spring Boot 3.5 application's dependencies.
+Add the [starter](https://central.sonatype.com/artifact/io.github.mohamedsalah-13/smart-integration-spring-boot-starter/1.3.0) to your Java 21 and Spring Boot 3.5 application's dependencies.
 
 ```xml
 <dependency>
     <groupId>io.github.mohamedsalah-13</groupId>
     <artifactId>smart-integration-spring-boot-starter</artifactId>
-    <version>1.2.0</version>
+    <version>1.3.0</version>
 </dependency>
 ```
 
@@ -160,7 +161,7 @@ var client = new SmartIntegrationClient.Builder()
 ```
 
 - **AI**. Implement `ChatProvider.reply(ChatRequest)`. The request contains the model and a read-only, ordered list of messages. The library manages session history. Use `request.newHttpRequest()` to apply the configured endpoint and timeout, then add the authentication headers and payload your service expects. If you use another SDK, pass it `endpoint()` and `timeout()`. A custom provider receives a null model when the application leaves it unspecified and can supply its own default.
-- **WhatsApp**. Implement `WhatsAppSender` for a custom protocol. For a JSON gateway with Bearer authentication, extend `AbstractJsonWhatsAppSender` and override `buildPayload`. The builder calls the sender factory once per client and passes it the request timeout. The sender must apply that timeout, as the example does with `super(timeout)`.
+- **WhatsApp**. Implement `WhatsAppSender` for a custom protocol. For a JSON gateway with Bearer authentication, extend `AbstractJsonWhatsAppSender` and override `buildPayload`. The builder calls the sender factory once per client and passes it the request timeout. The sender must apply that timeout, as the example does with `super(timeout)`. Override `extractMessageId` to return your gateway's message ID from its JSON response, and `sendTemplate` if your gateway has template messages.
 
 You can also configure built-in providers. For example, connect to an Ollama server on your internal network with the following settings.
 
@@ -198,6 +199,20 @@ Each session retains the last 10 completed question-and-answer pairs. The next r
 
 Each client holds up to 1,000 sessions in memory. A session expires after 30 minutes of inactivity. Cleanup runs on the next chat request. At capacity, the client evicts the oldest idle session. If every session is busy, opening a new one throws `AIServiceException` and the caller can retry later. Sending a message and clearing history are serialized within each session.
 
+When a chat request fails, `askAI` throws `AIServiceException`. `statusCode()` returns the provider's HTTP status, such as 401 for a rejected key or 429 for a rate limit. It returns `AIServiceException.NO_STATUS` when no response arrived. `isRetryable()` is true for statuses 408, 429, and 5xx, for timeouts and network failures, and when every session slot is busy. A provider that answers HTTP 200 without reply text, for example because it blocked the prompt, fails with status 200 and is not retryable.
+
+```java
+try {
+    String reply = client.askAI(phoneNumber, "Summarize my last order.");
+} catch (AIServiceException e) {
+    if (e.isRetryable()) {
+        // Rate limit, provider outage, or timeout. Send the same message again later.
+    } else {
+        System.err.println("AI request failed with status " + e.statusCode());
+    }
+}
+```
+
 For built-in AI request failures, library logs include the provider, an independent request ID, and the HTTP status when available. For WhatsApp, log `statusCode()` in your application. The provider may include sensitive details in `errorMessage()`.
 
 ## WhatsApp providers (`WhatsAppProvider`)
@@ -209,7 +224,21 @@ For built-in AI request failures, library logs include the provider, an independ
 | `WASENDER` | WaSenderAPI |
 | `GENERIC` | JSON gateway accepting `phone` and `message` fields with an `Authorization: Bearer <token>` header |
 
-Check the `WhatsAppSender.SendResult` returned by `sendWhatsAppMessage(phone, message)` for the success flag, status code, and error message.
+Check the `WhatsAppSender.SendResult` returned by `sendWhatsAppMessage(phone, message)` for the success flag, status code, and error message. For an accepted message, `messageId()` returns the provider's message ID so you can match later delivery reports. Meta Cloud, WaSenderAPI, and UltraMsg return one. It is null for `GENERIC` and whenever the response carries no ID.
+
+### Template messages
+
+Meta accepts free-form text only within 24 hours of the customer's last message. To notify a customer outside that window, send a template that Meta has approved for your WhatsApp Business account.
+
+```java
+import com.smart.integration.whatsapp.WhatsAppTemplate;
+
+// Approved template body: "Order {{1}} is ready for pickup at {{2}}."
+var sent = client.sendWhatsAppTemplate("+201234567890",
+        WhatsAppTemplate.of("order_ready", "en_US", "A-17", "Cairo branch"));
+```
+
+Pass the template name and language exactly as registered. The values fill the body placeholders in order. Header and button variables are not supported. Only `META_CLOUD` sends templates. The other built-in providers throw `UnsupportedOperationException`.
 
 ## Tests
 
@@ -225,7 +254,7 @@ The tests cover provider payloads, failures, and concurrent access to chat histo
 mvn package
 ```
 
-This produces `target/smart-integration-plugin-1.2.0.jar`.
+This produces `target/smart-integration-plugin-1.3.0.jar`.
 
 ## Publishing to Maven Central
 

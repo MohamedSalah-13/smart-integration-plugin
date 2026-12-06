@@ -61,7 +61,9 @@ public class UltraMsgSender implements WhatsAppSender {
                         log.warn("UltraMsg reported a send failure (HTTP {})", code);
                         return SendResult.fail(code, "UltraMsg error: " + root.get("error").asText());
                     }
-                    return SendResult.ok(code);
+                    // UltraMsg's documentation shows no response sample. Accepted sends have carried a top-level "id".
+                    String id = root.path("id").asText(null);
+                    return SendResult.ok(code, id == null || id.isBlank() ? null : id);
                 } catch (Exception parseEx) {
                     log.warn("UltraMsg returned an unexpected response body");
                     return SendResult.fail(code, "Unexpected response: " + body);

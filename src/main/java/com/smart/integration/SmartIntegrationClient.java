@@ -7,6 +7,7 @@ import com.smart.integration.ai.AIServiceException;
 import com.smart.integration.whatsapp.WhatsAppProvider;
 import com.smart.integration.whatsapp.WhatsAppSender;
 import com.smart.integration.whatsapp.WhatsAppSenderFactory;
+import com.smart.integration.whatsapp.WhatsAppTemplate;
 
 import java.net.URI;
 import java.net.http.HttpRequest;
@@ -37,6 +38,19 @@ public class SmartIntegrationClient {
             throw new IllegalStateException("WhatsApp service is not configured properly.");
         }
         return waSender.send(waApiUrl, waApiToken, phone, message);
+    }
+
+    /**
+     * Sends a message from a template the provider has already approved. Use this with META_CLOUD for
+     * notifications to customers who have not written in the last 24 hours.
+     *
+     * @throws UnsupportedOperationException when the configured provider has no template messages
+     */
+    public WhatsAppSender.SendResult sendWhatsAppTemplate(String phone, WhatsAppTemplate template) {
+        if (waSender == null) {
+            throw new IllegalStateException("WhatsApp service is not configured properly.");
+        }
+        return waSender.sendTemplate(waApiUrl, waApiToken, phone, Objects.requireNonNull(template, "template"));
     }
 
     // ==========================================

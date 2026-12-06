@@ -42,7 +42,8 @@ final class ConversationSessions {
             session = idle.remove(id);
             if (session == null) {
                 if (active.size() == capacity) {
-                    throw new AIServiceException("All AI session slots are busy. Try again later.");
+                    throw new AIServiceException("All AI session slots are busy. Try again later.",
+                            AIServiceException.NO_STATUS, true, null);
                 }
                 if (active.size() + idle.size() == capacity) {
                     idle.pollFirstEntry();

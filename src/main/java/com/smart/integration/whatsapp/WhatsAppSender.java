@@ -4,13 +4,33 @@ import java.net.http.HttpResponse;
 
 public interface WhatsAppSender {
 
-    record SendResult(boolean success, int statusCode, String errorMessage) {
-        public static SendResult ok(int code) { return new SendResult(true, code, null); }
-        public static SendResult fail(int code, String msg) { return new SendResult(false, code, msg); }
-        public static SendResult error(String msg) { return new SendResult(false, -1, msg); }
+    /**
+     * The outcome of one send request. {@code messageId} is the provider's ID for an accepted message,
+     * for matching later delivery reports. It is null when the send failed or the provider returned no ID.
+     */
+    record SendResult(boolean success, int statusCode, String errorMessage, String messageId) {
+        /** Creates a result without a message ID. */
+        public SendResult(boolean success, int statusCode, String errorMessage) {
+            this(success, statusCode, errorMessage, null);
+        }
+
+        public static SendResult ok(int code) { return new SendResult(true, code, null, null); }
+        public static SendResult ok(int code, String messageId) { return new SendResult(true, code, null, messageId); }
+        public static SendResult fail(int code, String msg) { return new SendResult(false, code, msg, null); }
+        public static SendResult error(String msg) { return new SendResult(false, -1, msg, null); }
     }
 
     SendResult send(String apiUrl, String apiToken, String phone, String message);
+
+    /**
+     * Sends a message from a template the provider has already approved. Providers without templates
+     * keep this default.
+     *
+     * @throws UnsupportedOperationException when the provider has no template messages
+     */
+    default SendResult sendTemplate(String apiUrl, String apiToken, String phone, WhatsAppTemplate template) {
+        throw new UnsupportedOperationException(getClass().getSimpleName() + " does not support template messages");
+    }
 
     default SendResult mapResponse(HttpResponse<String> response) {
         int code = response.statusCode();

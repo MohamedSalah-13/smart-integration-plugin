@@ -1,5 +1,6 @@
 package com.smart.integration.whatsapp;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import org.slf4j.Logger;
@@ -37,10 +38,21 @@ public abstract class AbstractJsonWhatsAppSender implements WhatsAppSender {
 
     protected abstract ObjectNode buildPayload(String phone, String message);
 
+    /**
+     * Returns the provider's ID for an accepted message from its JSON response, or null when there is none.
+     * Called only for accepted sends whose response body is JSON.
+     */
+    protected String extractMessageId(JsonNode response) {
+        return null;
+    }
+
     @Override
     public SendResult send(String apiUrl, String apiToken, String phone, String message) {
-        ObjectNode payload = buildPayload(phone, message);
+        return post(apiUrl, apiToken, buildPayload(phone, message));
+    }
 
+    /** Posts a JSON payload with Bearer authentication and the configured request timeout. */
+    protected final SendResult post(String apiUrl, String apiToken, ObjectNode payload) {
         HttpRequest request = HttpRequest.newBuilder()
                 .uri(URI.create(apiUrl))
                 .timeout(timeout)
@@ -55,11 +67,23 @@ public abstract class AbstractJsonWhatsAppSender implements WhatsAppSender {
             SendResult result = mapResponse(response);
             if (!result.success()) {
                 log.warn("WhatsApp send via {} failed with HTTP {}", getClass().getSimpleName(), response.statusCode());
+            } else if (result.messageId() == null) {
+                result = SendResult.ok(result.statusCode(), messageIdFrom(response.body()));
             }
             return result;
         } catch (Exception e) {
             log.warn("WhatsApp send via {} failed: {}", getClass().getSimpleName(), e.getClass().getSimpleName());
             return SendResult.error(e.getClass().getSimpleName() + ": " + e.getMessage());
+        }
+    }
+
+    /** An accepted send stays accepted when the response body is not JSON or carries no ID. */
+    private String messageIdFrom(String responseBody) {
+        try {
+            String id = extractMessageId(JSON.readTree(responseBody));
+            return id == null || id.isBlank() ? null : id;
+        } catch (Exception unreadable) {
+            return null;
         }
     }
 }
