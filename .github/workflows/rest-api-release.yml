@@ -1,0 +1,57 @@
+name: Release REST API JAR
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: rest-api-release-${{ github.event.release.tag_name }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: ${{ startsWith(github.event.release.tag_name, 'rest-api-v') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Match release tag to REST API version
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          version=$(python3 -c "import xml.etree.ElementTree as ET; print(ET.parse('rest-api/pom.xml').findtext('{*}version'))")
+          if [[ "$RELEASE_TAG" != "rest-api-v$version" || "$version" == *-SNAPSHOT ]]; then
+            echo "::error::Release tag must be rest-api-v$version, the non-snapshot version in rest-api/pom.xml."
+            exit 1
+          fi
+          if ! grep -qF "smart-integration-rest-api-$version.jar" rest-api/start-demo.cmd; then
+            echo "::error::rest-api/start-demo.cmd does not launch smart-integration-rest-api-$version.jar."
+            exit 1
+          fi
+          echo "REST_API_VERSION=$version" >> "$GITHUB_ENV"
+
+      # The REST API builds against the library and starter published on Maven Central.
+      - name: Test and package the tagged REST API
+        run: mvn --batch-mode --no-transfer-progress -f rest-api/pom.xml verify
+
+      - name: Attach the JAR and Windows launcher to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          mkdir dist
+          cp "rest-api/target/smart-integration-rest-api-$REST_API_VERSION.jar" dist/
+          # cmd.exe expects CRLF line endings. The repository stores the launcher with LF.
+          sed 's/\r$//; s/$/\r/' rest-api/start-demo.cmd > dist/start-demo.cmd
+          gh release upload "$RELEASE_TAG" dist/* --clobber --repo "$GITHUB_REPOSITORY"
