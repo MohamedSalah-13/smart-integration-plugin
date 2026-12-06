@@ -2,6 +2,7 @@ package com.smart.integration.ai;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -11,6 +12,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.UUID;
+import java.util.function.Function;
 
 final class BuiltInChatProvider implements ChatProvider {
     private static final Logger log = LoggerFactory.getLogger(BuiltInChatProvider.class);
@@ -34,14 +36,33 @@ final class BuiltInChatProvider implements ChatProvider {
         };
     }
 
-    private JsonObject sendRequest(HttpRequest request) throws Exception {
+    /** Sends the request and reads the reply text that {@code replyPath} locates in the provider's JSON. */
+    private String requestReply(HttpRequest request, Function<JsonObject, JsonElement> replyPath) throws Exception {
         HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
         if (response.statusCode() != 200) {
             UUID requestId = UUID.randomUUID();
             log.warn("AI request to {} returned HTTP {} (requestId={})", provider, response.statusCode(), requestId);
-            throw new AIServiceException(provider + " returned HTTP " + response.statusCode() + " (requestId=" + requestId + ")");
+            throw new AIServiceException(provider + " returned HTTP " + response.statusCode() + " (requestId=" + requestId + ")",
+                    response.statusCode());
         }
-        return gson.fromJson(response.body(), JsonObject.class);
+        try {
+            JsonElement reply = replyPath.apply(gson.fromJson(response.body(), JsonObject.class));
+            if (reply != null && reply.isJsonPrimitive()) return reply.getAsString();
+        } catch (RuntimeException unexpectedShape) {
+            // Reported below. A blocked prompt or a tool-only answer arrives as HTTP 200 without reply text.
+        }
+        UUID requestId = UUID.randomUUID();
+        log.warn("AI request to {} returned HTTP 200 without reply text (requestId={})", provider, requestId);
+        throw new AIServiceException(provider + " returned HTTP 200 without reply text (requestId=" + requestId + ")", 200);
+    }
+
+    /** The first element of {@code blocks} that carries a "text" member, skipping reasoning and tool blocks. */
+    private static JsonElement firstText(JsonArray blocks) {
+        for (JsonElement block : blocks) {
+            JsonElement text = block.getAsJsonObject().get("text");
+            if (text != null && text.isJsonPrimitive()) return text;
+        }
+        return null;
     }
 
     private String sendOpenAIFormat(ChatRequest chat) throws Exception {
@@ -64,9 +85,8 @@ final class BuiltInChatProvider implements ChatProvider {
                 .POST(HttpRequest.BodyPublishers.ofString(gson.toJson(requestBody)))
                 .build();
 
-        JsonObject jsonResponse = sendRequest(request);
-        return jsonResponse.getAsJsonArray("choices").get(0).getAsJsonObject()
-                .getAsJsonObject("message").get("content").getAsString();
+        return requestReply(request, json -> json.getAsJsonArray("choices").get(0).getAsJsonObject()
+                .getAsJsonObject("message").get("content"));
     }
 
     private String sendGeminiFormat(ChatRequest chat) throws Exception {
@@ -107,10 +127,8 @@ final class BuiltInChatProvider implements ChatProvider {
                 .POST(HttpRequest.BodyPublishers.ofString(gson.toJson(requestBody)))
                 .build();
 
-        JsonObject jsonResponse = sendRequest(request);
-        return jsonResponse.getAsJsonArray("candidates").get(0).getAsJsonObject()
-                .getAsJsonObject("content").getAsJsonArray("parts")
-                .get(0).getAsJsonObject().get("text").getAsString();
+        return requestReply(request, json -> firstText(json.getAsJsonArray("candidates").get(0).getAsJsonObject()
+                .getAsJsonObject("content").getAsJsonArray("parts")));
     }
 
     private String sendAnthropicFormat(ChatRequest chat) throws Exception {
@@ -138,8 +156,7 @@ final class BuiltInChatProvider implements ChatProvider {
                 .POST(HttpRequest.BodyPublishers.ofString(gson.toJson(requestBody)))
                 .build();
 
-        JsonObject jsonResponse = sendRequest(request);
-        return jsonResponse.getAsJsonArray("content").get(0).getAsJsonObject().get("text").getAsString();
+        return requestReply(request, json -> firstText(json.getAsJsonArray("content")));
     }
 
     private String sendOllamaFormat(ChatRequest chat) throws Exception {
@@ -161,8 +178,7 @@ final class BuiltInChatProvider implements ChatProvider {
                 .POST(HttpRequest.BodyPublishers.ofString(gson.toJson(requestBody)))
                 .build();
 
-        JsonObject jsonResponse = sendRequest(request);
-        return jsonResponse.getAsJsonObject("message").get("content").getAsString();
+        return requestReply(request, json -> json.getAsJsonObject("message").get("content"));
     }
 
 }
