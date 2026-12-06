@@ -89,7 +89,7 @@ client.clearAIChat(phoneNumber); // "ابدأ من جديد"
 ### تشغيل الديمو على Windows بجافا 21 من غير Maven
 
 1. ثبّت Java 21. لو عندك أكتر من إصدار، اضبط `JAVA_HOME` على مجلد تثبيت Java 21.
-2. نزّل الملفين من الإصدار التجريبي 1.0.0-beta.2 في نفس المجلد واحتفظ بأسمائهما الأصلية: [ملف JAR التنفيذي](https://github.com/MohamedSalah-13/smart-integration-plugin/releases/download/rest-api-v1.0.0-beta.2/smart-integration-rest-api-1.0.0-beta.2.jar) و[سكربت تشغيل Windows](https://github.com/MohamedSalah-13/smart-integration-plugin/releases/download/rest-api-v1.0.0-beta.2/start-demo.cmd).
+2. نزّل الملفين من الإصدار التجريبي 1.0.0-beta.3 في نفس المجلد واحتفظ بأسمائهما الأصلية: [ملف JAR التنفيذي](https://github.com/MohamedSalah-13/smart-integration-plugin/releases/download/rest-api-v1.0.0-beta.3/smart-integration-rest-api-1.0.0-beta.3.jar) و[سكربت تشغيل Windows](https://github.com/MohamedSalah-13/smart-integration-plugin/releases/download/rest-api-v1.0.0-beta.3/start-demo.cmd).
 3. اضغط مرتين على `start-demo.cmd`. السكربت بيختار منفذ محلي متاح وبيفتح صفحة `/demo` في المتصفح تلقائيًا. لو المتصفح ما فتحش، انسخ الرابط من نافذة التشغيل.
 4. جرّب المحادثة بالعربي، أو أدخل رقم طلب ورقم مستلم لمعاينة إشعار استلام عبر واتساب من غير إرسال فعلي. لإيقاف الديمو، اضغط `Ctrl+C` في نافذة التشغيل.
 

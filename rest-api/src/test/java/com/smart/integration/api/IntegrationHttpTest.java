@@ -6,8 +6,11 @@ import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpHeaders;
@@ -27,9 +30,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("whatsapp")
+@ExtendWith(OutputCaptureExtension.class)
 class IntegrationHttpTest {
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final AtomicInteger sends = new AtomicInteger();
+    private static final AtomicInteger chats = new AtomicInteger();
     private static final AtomicReference<JsonNode> lastSend = new AtomicReference<>();
     private static final AtomicReference<String> lastAuth = new AtomicReference<>();
     private static HttpServer gateway;
@@ -39,6 +44,7 @@ class IntegrationHttpTest {
     static void providers(DynamicPropertyRegistry properties) throws IOException {
         gateway = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         gateway.createContext("/chat", exchange -> {
+            chats.incrementAndGet();
             var messages = JSON.readTree(exchange.getRequestBody()).path("messages");
             String latest = messages.get(messages.size() - 1).path("content").asText();
             if (latest.equals("fail")) {
@@ -135,9 +141,56 @@ class IntegrationHttpTest {
     }
 
     @Test
+    void rejectsOversizedMessagesAndNonInternationalPhonesBeforeCallingProviders() {
+        int sendsBefore = sends.get();
+        int chatsBefore = chats.get();
+        String longestChat = "a".repeat(IntegrationController.MAX_CHAT_MESSAGE_CHARS);
+        String longestText = "a".repeat(IntegrationController.MAX_WHATSAPP_MESSAGE_CHARS);
+
+        assertThat(post("/api/v1/ai/chat", Map.of("sessionId", "limits", "message", longestChat + "a")))
+                .isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(post("/api/v1/whatsapp/messages", Map.of("phone", "+201111111111", "message", longestText + "a")))
+                .isEqualTo(HttpStatus.BAD_REQUEST);
+        for (String phone : java.util.List.of("123", "201111111111", "+0201111111111", "+20 111 111 1111", "+2011111111111111")) {
+            assertThat(post("/api/v1/whatsapp/messages", Map.of("phone", phone, "message", "hello")))
+                    .as(phone).isEqualTo(HttpStatus.BAD_REQUEST);
+        }
+        assertThat(sends.get()).isEqualTo(sendsBefore);
+        assertThat(chats.get()).isEqualTo(chatsBefore);
+
+        assertThat(post("/api/v1/ai/chat", Map.of("sessionId", "limits", "message", longestChat))).isEqualTo(HttpStatus.OK);
+        assertThat(post("/api/v1/whatsapp/messages", Map.of("phone", "+201111111111", "message", longestText)))
+                .isEqualTo(HttpStatus.OK);
+    }
+
+    private HttpStatus post(String path, Map<String, String> body) {
+        return HttpStatus.valueOf(http.postForEntity(path, authenticated(body, "orders-test-key"), String.class)
+                .getStatusCode().value());
+    }
+
+    @Test
+    void auditLinesNameTheApplicationWithoutMessageTextOrFullPhoneNumbers(CapturedOutput output) {
+        http.postForEntity("/api/v1/whatsapp/messages",
+                authenticated(Map.of("phone", "+201234567890", "message", "audit-secret-text"), "support-test-key"), String.class);
+        http.postForEntity("/api/v1/whatsapp/messages",
+                authenticated(Map.of("phone", "+201234567890", "message", "fail"), "support-test-key"), String.class);
+        http.postForEntity("/api/v1/ai/chat",
+                authenticated(Map.of("sessionId", "audit-session", "message", "audit-secret-text"), "orders-test-key"), String.class);
+        http.postForEntity("/api/v1/ai/chat",
+                authenticated(Map.of("sessionId", "audit-session", "message", "fail"), "orders-test-key"), String.class);
+
+        assertThat(output.getOut()).contains(
+                "whatsapp app=support to=***7890 chars=17 accepted=true providerStatus=202",
+                "whatsapp app=support to=***7890 chars=4 accepted=false providerStatus=403",
+                "chat app=orders chars=17 outcome=ok",
+                "chat app=orders chars=4 outcome=failed");
+        assertThat(output.getOut()).doesNotContain("audit-secret-text", "+201234567890", "audit-session", "test-key");
+    }
+
+    @Test
     void providerFailuresDoNotExposeProviderResponses() {
         var ai = http.postForEntity("/api/v1/ai/chat", authenticated(Map.of("sessionId","A", "message","fail"), "orders-test-key"), String.class);
-        var wa = http.postForEntity("/api/v1/whatsapp/messages", authenticated(Map.of("phone","123", "message","fail"), "orders-test-key"), String.class);
+        var wa = http.postForEntity("/api/v1/whatsapp/messages", authenticated(Map.of("phone","+201111111111", "message","fail"), "orders-test-key"), String.class);
         for (var response : java.util.List.of(ai, wa)) {
             assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_GATEWAY);
             assertThat(response.getBody()).contains("Provider request failed").doesNotContain("private", "local-test-key");

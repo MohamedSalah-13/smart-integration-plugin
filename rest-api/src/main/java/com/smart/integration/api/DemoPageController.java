@@ -21,7 +21,7 @@ class DemoPageController {
     }
 
     record OrderNotice(@NotBlank @Size(max = 64) String orderId,
-                       @NotNull @Pattern(regexp = "[+][1-9][0-9]{6,14}") String phone) {}
+                       @NotNull @Pattern(regexp = IntegrationController.E164_PHONE) String phone) {}
     record WhatsAppPreview(String phone, String message, boolean simulated) {}
 
     @PostMapping("/demo/whatsapp/preview")

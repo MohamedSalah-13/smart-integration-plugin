@@ -4,7 +4,7 @@ A standalone Java 21 HTTP service built on the published `smart-integration-spri
 
 ## Run locally
 
-**Windows release.** Download the JAR and `start-demo.cmd` from the [REST API beta release](https://github.com/MohamedSalah-13/smart-integration-plugin/releases/tag/rest-api-v1.0.0-beta.2) into the same folder. With Java 21 installed, double-click the script. It starts the local demo on an available port and opens `/demo` in your browser. The console also prints the URL. Press Ctrl+C in the console to stop the demo. No Maven installation is required.
+**Windows release.** Download the JAR and `start-demo.cmd` from the [REST API beta release](https://github.com/MohamedSalah-13/smart-integration-plugin/releases/tag/rest-api-v1.0.0-beta.3) into the same folder. With Java 21 installed, double-click the script. It starts the local demo on an available port and opens `/demo` in your browser. The console also prints the URL. Press Ctrl+C in the console to stop the demo. No Maven installation is required.
 
 **Try chat without an account.** The `demo` Spring profile runs a chat-only service on `127.0.0.1:8083`. Its local reply echoes your message and recalls the previous message in the same session. It uses no language model or external service.
 
@@ -55,6 +55,8 @@ integration:
 
 Give each client only its own key. In the examples below, set the client's `APP_API_KEY` environment variable to that value. Send it in the `X-API-Key` header on every request. Missing or unknown keys return HTTP 401, including when no keys are configured. Session history is scoped to the configured application ID, so both clients can use the same `sessionId`. Keep the application ID when rotating its key. The local demo runs without keys.
 
+Each application may send 60 requests per minute across both routes. The minute starts with the application's first request. Further requests return HTTP 429 with a `Retry-After` header giving the seconds until the allowance resets. Requests with a missing or unknown key do not count. To change the allowance, set `integration.api.requests-per-minute` or the environment variable `INTEGRATION_API_REQUESTSPERMINUTE` to a whole number of at least 1 before starting the server. The allowance is counted in memory by each running instance.
+
 To enable WhatsApp, set these variables **before starting the service**. This PowerShell example assumes you have set `WHATSAPP_TOKEN` in your environment to your provider's actual token.
 
 ```powershell
@@ -75,9 +77,19 @@ Send `Content-Type: application/json`. Both operations return HTTP 200 on succes
 | `/api/v1/ai/chat` | `{"sessionId":"order-A17","message":"Write a pickup reminder."}` | `{"reply":"Your order is ready for pickup."}` |
 | `/api/v1/whatsapp/messages` | `{"phone":"+201111111111","message":"Your order is ready."}` | `{"accepted":true,"providerStatusCode":202}` |
 
-Reuse the same session ID for follow-up messages in one conversation. Use a distinct ID per conversation (1–128 characters). History is held in memory by each running instance. For WhatsApp, `accepted` indicates the provider accepted the request. Delivery to the handset is a separate event.
+Reuse the same session ID for follow-up messages in one conversation. Use a distinct ID per conversation (1–128 characters). A chat `message` may contain up to 8,000 characters. History is held in memory by each running instance. For WhatsApp, `phone` must be in international format: a plus sign followed by 7 to 15 digits with no spaces, such as `+201111111111`. Its `message` may contain up to 4,096 characters. `accepted` indicates the provider accepted the request. Delivery to the handset is a separate event.
 
-Invalid or blank required fields return HTTP 400. Provider failures return 502 with a generic problem detail. Calling an unconfigured service returns 503. Provider credentials belong in server configuration and are never required in client payloads.
+Invalid, blank, or oversized fields return HTTP 400 before any provider is called. Provider failures return 502 with a generic problem detail. Calling an unconfigured service returns 503. Provider credentials belong in server configuration and are never required in client payloads.
+
+### Audit log
+
+The `smart.integration.audit` logger writes one INFO line for each chat request and WhatsApp send that reaches a provider, and one WARN line when an application first exceeds its allowance in a minute. Each line names the application ID. It never contains message text, session IDs, or keys, and it shows only the last four digits of the recipient:
+
+```text
+whatsapp app=orders to=***1111 chars=20 accepted=true providerStatus=202
+chat app=support chars=24 outcome=ok
+rate-limited app=orders retryAfterSeconds=42
+```
 
 ## Python 3
 
@@ -129,7 +141,11 @@ console.log((await response.json()).reply);
 
 ```sh
 mvn -f rest-api/pom.xml verify
-java -jar rest-api/target/smart-integration-rest-api-1.0.0-beta.2.jar
+java -jar rest-api/target/smart-integration-rest-api-1.0.0-beta.3.jar
 ```
 
-The tests start the REST API on a random port and call it over HTTP. Local mock gateways exercise chat history, WhatsApp acceptance, validation, and error responses without sending real messages or requiring provider accounts.
+The tests start the REST API on a random port and call it over HTTP. Local mock gateways exercise chat history, WhatsApp acceptance, validation, request allowances, audit lines, and error responses without sending real messages or requiring provider accounts.
+
+## Release
+
+Update the version in `pom.xml`, `start-demo.cmd`, and the download links in the READMEs, then push. Publish a GitHub pre-release from that commit with the tag `rest-api-v<version>`. GitHub Actions checks the tag against the POM version, runs the tests, and attaches the executable JAR and the Windows launcher to the release. [Release workflow](../.github/workflows/rest-api-release.yml)

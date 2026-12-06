@@ -34,7 +34,7 @@ class DefaultConfigurationTest {
         var headers = new org.springframework.http.HttpHeaders();
         headers.set("X-API-Key", "test-default-key");
         var response = http.postForEntity("/api/v1/whatsapp/messages",
-                new org.springframework.http.HttpEntity<>(Map.of("phone", "123", "message", "hello"), headers), String.class);
+                new org.springframework.http.HttpEntity<>(Map.of("phone", "+201000000000", "message", "hello"), headers), String.class);
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
         assertThat(response.getBody()).contains("Service is not configured");
     }
