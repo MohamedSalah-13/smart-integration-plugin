@@ -22,7 +22,7 @@
 
 ## التثبيت
 
-الإصدار **1.2.0** متاح على [Maven Central](https://central.sonatype.com/artifact/io.github.mohamedsalah-13/smart-integration-plugin/1.2.0).
+الإصدار **1.3.0** متاح على [Maven Central](https://central.sonatype.com/artifact/io.github.mohamedsalah-13/smart-integration-plugin/1.3.0).
 
 ### Maven
 
@@ -32,7 +32,7 @@
 <dependency>
     <groupId>io.github.mohamedsalah-13</groupId>
     <artifactId>smart-integration-plugin</artifactId>
-    <version>1.2.0</version>
+    <version>1.3.0</version>
 </dependency>
 ```
 
@@ -46,7 +46,7 @@ repositories {
 }
 
 dependencies {
-    implementation("io.github.mohamedsalah-13:smart-integration-plugin:1.2.0")
+    implementation("io.github.mohamedsalah-13:smart-integration-plugin:1.3.0")
 }
 ```
 
@@ -75,6 +75,7 @@ var result = client.sendWhatsAppMessage("+201234567890", "أهلاً بيك!");
 if (!result.success()) {
     System.err.println("فشل إرسال واتساب، كود الحالة " + result.statusCode());
 }
+String messageId = result.messageId(); // معرّف الرسالة عند المزوّد لو رجّعه
 
 // سؤال الذكاء الاصطناعي (جلسة واحدة مشتركة - مناسب لتطبيق ذو مستخدم واحد)
 String reply = client.askAI("ما هي عاصمة مصر؟");
@@ -107,13 +108,13 @@ mvn -f rest-api/pom.xml spring-boot:run "-Dspring-boot.run.profiles=demo"
 
 ![يضبط Spring Boot العميل من application.yml ويتيحه للحقن](docs/images/spring-boot-configuration.png)
 
-أضف [حزمة الـStarter](https://central.sonatype.com/artifact/io.github.mohamedsalah-13/smart-integration-spring-boot-starter/1.2.0) إلى تطبيق يستخدم Java 21 وSpring Boot 3.5.
+أضف [حزمة الـStarter](https://central.sonatype.com/artifact/io.github.mohamedsalah-13/smart-integration-spring-boot-starter/1.3.0) إلى تطبيق يستخدم Java 21 وSpring Boot 3.5.
 
 ```xml
 <dependency>
     <groupId>io.github.mohamedsalah-13</groupId>
     <artifactId>smart-integration-spring-boot-starter</artifactId>
-    <version>1.2.0</version>
+    <version>1.3.0</version>
 </dependency>
 ```
 
@@ -160,7 +161,7 @@ var client = new SmartIntegrationClient.Builder()
 ```
 
 - **AI** — نفّذ `ChatProvider.reply(ChatRequest)`. الطلب فيه الموديل ونسخة للقراءة من الرسائل بالترتيب، والمكتبة بتدير تاريخ الجلسة. استخدم `request.newHttpRequest()` للحصول على طلب HTTP بالرابط والمهلة المحدّدين، ثم أضف ترويسات المصادقة وصيغة البيانات الخاصة بخدمتك. لو بتستخدم SDK مختلف، مرّر له `endpoint()` و`timeout()`. لو التطبيق ما حدّدش موديل، المزوّد المخصّص بيستقبل `null` ويقدر يختار الموديل الافتراضي.
-- **واتساب** — نفّذ `WhatsAppSender` لو الخدمة ليها بروتوكول خاص، أو ورّث من `AbstractJsonWhatsAppSender` وخصّص `buildPayload` لو بتستخدم JSON وBearer. الـBuilder بينادي دالة الإنشاء مرة لكل عميل وبيمرّر لها المهلة. الـsender المخصّص مسؤول عن تطبيقها. المثال بيمرّرها إلى `super(timeout)`.
+- **واتساب** — نفّذ `WhatsAppSender` لو الخدمة ليها بروتوكول خاص، أو ورّث من `AbstractJsonWhatsAppSender` وخصّص `buildPayload` لو بتستخدم JSON وBearer. الـBuilder بينادي دالة الإنشاء مرة لكل عميل وبيمرّر لها المهلة. الـsender المخصّص مسؤول عن تطبيقها. المثال بيمرّرها إلى `super(timeout)`. خصّص `extractMessageId` عشان ترجّع معرّف الرسالة من رد JSON بتاع خدمتك، و`sendTemplate` لو خدمتك بتدعم رسائل القوالب.
 
 تقدر تغيّر إعدادات مزوّد مدمج بنفس الطريقة. مثلًا لتشغيل Ollama على خادم الشبكة الداخلية:
 
@@ -198,6 +199,20 @@ Maven بينزّل المكتبة المنشورة من Central عند أول ت
 
 كل عميل بيحتفظ بحد أقصى 1000 جلسة في الذاكرة. الجلسة بتنتهي بعد 30 دقيقة من الخمول، والتنظيف بيحصل عند طلب المحادثة التالي. عند امتلاء السعة بتخرج أقدم جلسة خاملة. لو كل الجلسات مشغولة، فتح جلسة جديدة بيرجع `AIServiceException` ويمكن إعادة المحاولة لاحقًا. الإرسال والمسح لنفس الجلسة بيتموا بالتتابع.
 
+لما طلب المحادثة يفشل، `askAI` بترمي `AIServiceException`. `statusCode()` بترجّع كود HTTP اللي رجّعه المزوّد، زي 401 لمفتاح مرفوض أو 429 لتجاوز حد الطلبات. بترجّع `AIServiceException.NO_STATUS` لو مفيش رد وصل أصلًا. `isRetryable()` بتكون `true` مع الأكواد 408 و429 و5xx، ومع انتهاء المهلة وأعطال الشبكة، ولما كل الجلسات تكون مشغولة. لو المزوّد رد بـHTTP 200 من غير نص رد، مثلًا لأنه حجب السؤال، الطلب بيفشل بكود 200 وإعادة المحاولة مش هتفيد.
+
+```java
+try {
+    String reply = client.askAI(phoneNumber, "ابعتلي ملخص الطلب اللي فات");
+} catch (AIServiceException e) {
+    if (e.isRetryable()) {
+        // تجاوز حد الطلبات، أو عطل عند المزوّد، أو انتهاء المهلة. ابعت نفس الرسالة تاني بعدين.
+    } else {
+        System.err.println("فشل طلب الـAI، كود الحالة " + e.statusCode());
+    }
+}
+```
+
 عند فشل طلب AI للمزوّد، سجل المكتبة بيشمل اسم المزوّد ومعرّف تتبّع مستقل، وكود HTTP إذا توفر. في واتساب، استخدم `statusCode()` في سجلات تطبيقك لأن `errorMessage()` ممكن يحتوي على تفاصيل رجّعها المزوّد.
 
 ## مزودو الواتساب (`WhatsAppProvider`)
@@ -209,7 +224,21 @@ Maven بينزّل المكتبة المنشورة من Central عند أول ت
 | `WASENDER` | WaSenderAPI |
 | `GENERIC` | أي provider بيستخدم JSON + `Authorization: Bearer <token>` بحقلين `phone`/`message` |
 
-`sendWhatsAppMessage(phone, message)` بترجع `WhatsAppSender.SendResult` (`success`, `statusCode`, `errorMessage`) بدل ما ترمي استثناء، عشان تقدر تتعامل مع فشل الإرسال بسهولة.
+`sendWhatsAppMessage(phone, message)` بترجع `WhatsAppSender.SendResult` (`success`, `statusCode`, `errorMessage`, `messageId`) بدل ما ترمي استثناء، عشان تقدر تتعامل مع فشل الإرسال بسهولة. لو الرسالة اتقبلت، `messageId()` بترجّع معرّف الرسالة عند المزوّد عشان تطابقه مع تقارير التسليم بعدين. Meta Cloud وWaSenderAPI وUltraMsg بيرجّعوا معرّف. القيمة بتكون `null` مع `GENERIC` ولما الرد ميكونش فيه معرّف.
+
+### رسائل القوالب (Templates)
+
+Meta بتقبل النص الحر خلال 24 ساعة بس من آخر رسالة بعتها العميل. عشان تبعت إشعار لعميل خارج المدة دي، ابعت قالب Meta وافقت عليه لحساب WhatsApp Business بتاعك.
+
+```java
+import com.smart.integration.whatsapp.WhatsAppTemplate;
+
+// نص القالب المعتمد: "طلبك رقم {{1}} جاهز للاستلام من {{2}}."
+var sent = client.sendWhatsAppTemplate("+201234567890",
+        WhatsAppTemplate.of("order_ready", "ar", "A-17", "فرع القاهرة"));
+```
+
+اكتب اسم القالب ولغته زي ما هم مسجّلين بالظبط. القيم بتملأ متغيرات نص القالب بالترتيب. متغيرات العنوان والأزرار مش مدعومة. `META_CLOUD` بس هو اللي بيبعت قوالب. باقي المزوّدين المدمجين بيرموا `UnsupportedOperationException`.
 
 ## الاختبارات
 
@@ -225,7 +254,7 @@ mvn test
 mvn package
 ```
 
-بينتج `target/smart-integration-plugin-1.2.0.jar`.
+بينتج `target/smart-integration-plugin-1.3.0.jar`.
 
 ## نشر إصدار على Maven Central
 
