@@ -1,10 +1,10 @@
 # Smart Integration REST API
 
-A standalone Java 21 HTTP service built on the published `smart-integration-spring-boot-starter:1.2.0`. Clients send JSON over HTTP. Provider endpoints, credentials, and conversation history stay on the server.
+A standalone Java 21 HTTP service built on the published `smart-integration-spring-boot-starter:1.3.0`. Clients send JSON over HTTP. Provider endpoints, credentials, and conversation history stay on the server.
 
 ## Run locally
 
-**Windows release.** Download the JAR and `start-demo.cmd` from the [REST API beta release](https://github.com/MohamedSalah-13/smart-integration-plugin/releases/tag/rest-api-v1.0.0-beta.3) into the same folder. With Java 21 installed, double-click the script. It starts the local demo on an available port and opens `/demo` in your browser. The console also prints the URL. Press Ctrl+C in the console to stop the demo. No Maven installation is required.
+**Windows release.** Download the JAR and `start-demo.cmd` from the [REST API beta release](https://github.com/MohamedSalah-13/smart-integration-plugin/releases/tag/rest-api-v1.0.0-beta.4) into the same folder. With Java 21 installed, double-click the script. It starts the local demo on an available port and opens `/demo` in your browser. The console also prints the URL. Press Ctrl+C in the console to stop the demo. No Maven installation is required.
 
 **Try chat without an account.** The `demo` Spring profile runs a chat-only service on `127.0.0.1:8083`. Its local reply echoes your message and recalls the previous message in the same session. It uses no language model or external service.
 
@@ -70,23 +70,27 @@ The generic provider sends JSON fields `phone` and `message` with Bearer authent
 
 ## HTTP contract
 
-Send `Content-Type: application/json`. Both operations return HTTP 200 on success.
+Send `Content-Type: application/json`. Every operation returns HTTP 200 on success.
 
 | POST route | Request body | Example success response |
 |---|---|---|
 | `/api/v1/ai/chat` | `{"sessionId":"order-A17","message":"Write a pickup reminder."}` | `{"reply":"Your order is ready for pickup."}` |
-| `/api/v1/whatsapp/messages` | `{"phone":"+201111111111","message":"Your order is ready."}` | `{"accepted":true,"providerStatusCode":202}` |
+| `/api/v1/whatsapp/messages` | `{"phone":"+201111111111","message":"Your order is ready."}` | `{"accepted":true,"providerStatusCode":200,"messageId":"wamid.HBgL..."}` |
+| `/api/v1/whatsapp/templates` | `{"phone":"+201111111111","template":"order_ready","language":"ar","values":["A-17"]}` | `{"accepted":true,"providerStatusCode":200,"messageId":"wamid.HBgL..."}` |
 
-Reuse the same session ID for follow-up messages in one conversation. Use a distinct ID per conversation (1–128 characters). A chat `message` may contain up to 8,000 characters. History is held in memory by each running instance. For WhatsApp, `phone` must be in international format: a plus sign followed by 7 to 15 digits with no spaces, such as `+201111111111`. Its `message` may contain up to 4,096 characters. `accepted` indicates the provider accepted the request. Delivery to the handset is a separate event.
+Reuse the same session ID for follow-up messages in one conversation. Use a distinct ID per conversation (1–128 characters). A chat `message` may contain up to 8,000 characters. History is held in memory by each running instance. For WhatsApp, `phone` must be in international format: a plus sign followed by 7 to 15 digits with no spaces, such as `+201111111111`. Its `message` may contain up to 4,096 characters. `accepted` indicates the provider accepted the request. Delivery to the handset is a separate event. `messageId` is the provider's ID for the accepted message, for matching its delivery reports. Meta Cloud, WaSenderAPI, and UltraMsg return one. The field is absent when the provider returns none, as with `generic`.
+
+Meta accepts free-form text only within 24 hours of the customer's last message. To notify a customer outside that window, send an approved template through `/api/v1/whatsapp/templates`. This route needs `WHATSAPP_PROVIDER=meta_cloud`. With any other provider it returns HTTP 501 and sends nothing. `template` is the registered template name (lowercase letters, digits, and underscores) and `language` its registered language code, such as `ar` or `en_US`. The optional `values` fill the body placeholders in order: up to 20 values of up to 1,024 characters each. Header and button variables are not supported.
 
 Invalid, blank, or oversized fields return HTTP 400 before any provider is called. Provider failures return 502 with a generic problem detail. Calling an unconfigured service returns 503. Provider credentials belong in server configuration and are never required in client payloads.
 
 ### Audit log
 
-The `smart.integration.audit` logger writes one INFO line for each chat request and WhatsApp send that reaches a provider, and one WARN line when an application first exceeds its allowance in a minute. Each line names the application ID. It never contains message text, session IDs, or keys, and it shows only the last four digits of the recipient:
+The `smart.integration.audit` logger writes one INFO line for each chat request, WhatsApp send, and template send that reaches a provider, and one WARN line when an application first exceeds its allowance in a minute. Each line names the application ID. It never contains message text, template values, session IDs, or keys, and it shows only the last four digits of the recipient:
 
 ```text
 whatsapp app=orders to=***1111 chars=20 accepted=true providerStatus=202
+whatsapp-template app=orders to=***1111 template=order_ready values=1 accepted=true providerStatus=200
 chat app=support chars=24 outcome=ok
 rate-limited app=orders retryAfterSeconds=42
 ```
@@ -141,10 +145,10 @@ console.log((await response.json()).reply);
 
 ```sh
 mvn -f rest-api/pom.xml verify
-java -jar rest-api/target/smart-integration-rest-api-1.0.0-beta.3.jar
+java -jar rest-api/target/smart-integration-rest-api-1.0.0-beta.4.jar
 ```
 
-The tests start the REST API on a random port and call it over HTTP. Local mock gateways exercise chat history, WhatsApp acceptance, validation, request allowances, audit lines, and error responses without sending real messages or requiring provider accounts.
+The tests start the REST API on a random port and call it over HTTP. Local mock gateways exercise chat history, WhatsApp acceptance, template sends, validation, request allowances, audit lines, and error responses without sending real messages or requiring provider accounts.
 
 ## Release
 

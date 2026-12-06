@@ -2,7 +2,7 @@
 setlocal
 set "JAVA_EXE=java.exe"
 if exist "%JAVA_HOME%\bin\java.exe" set "JAVA_EXE=%JAVA_HOME%\bin\java.exe"
-set "DEMO_JAR=%~dp0smart-integration-rest-api-1.0.0-beta.3.jar"
+set "DEMO_JAR=%~dp0smart-integration-rest-api-1.0.0-beta.4.jar"
 if not exist "%DEMO_JAR%" (
   echo Download the release JAR and place it next to start-demo.cmd.
   pause

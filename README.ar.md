@@ -90,7 +90,7 @@ client.clearAIChat(phoneNumber); // "ابدأ من جديد"
 ### تشغيل الديمو على Windows بجافا 21 من غير Maven
 
 1. ثبّت Java 21. لو عندك أكتر من إصدار، اضبط `JAVA_HOME` على مجلد تثبيت Java 21.
-2. نزّل الملفين من الإصدار التجريبي 1.0.0-beta.3 في نفس المجلد واحتفظ بأسمائهما الأصلية: [ملف JAR التنفيذي](https://github.com/MohamedSalah-13/smart-integration-plugin/releases/download/rest-api-v1.0.0-beta.3/smart-integration-rest-api-1.0.0-beta.3.jar) و[سكربت تشغيل Windows](https://github.com/MohamedSalah-13/smart-integration-plugin/releases/download/rest-api-v1.0.0-beta.3/start-demo.cmd).
+2. نزّل الملفين من الإصدار التجريبي 1.0.0-beta.4 في نفس المجلد واحتفظ بأسمائهما الأصلية: [ملف JAR التنفيذي](https://github.com/MohamedSalah-13/smart-integration-plugin/releases/download/rest-api-v1.0.0-beta.4/smart-integration-rest-api-1.0.0-beta.4.jar) و[سكربت تشغيل Windows](https://github.com/MohamedSalah-13/smart-integration-plugin/releases/download/rest-api-v1.0.0-beta.4/start-demo.cmd).
 3. اضغط مرتين على `start-demo.cmd`. السكربت بيختار منفذ محلي متاح وبيفتح صفحة `/demo` في المتصفح تلقائيًا. لو المتصفح ما فتحش، انسخ الرابط من نافذة التشغيل.
 4. جرّب المحادثة بالعربي، أو أدخل رقم طلب ورقم مستلم لمعاينة إشعار استلام عبر واتساب من غير إرسال فعلي. لإيقاف الديمو، اضغط `Ctrl+C` في نافذة التشغيل.
 
@@ -102,7 +102,7 @@ client.clearAIChat(phoneNumber); // "ابدأ من جديد"
 mvn -f rest-api/pom.xml spring-boot:run "-Dspring-boot.run.profiles=demo"
 ```
 
-لتشغيل خدمة HTTP المستقلة نفّذ `mvn -f rest-api/pom.xml spring-boot:run` من جذر المستودع. ابعت طلب JSON إلى `/api/v1/ai/chat` ومعه `sessionId` و`message`. لإرسال واتساب، فعّل بروفايل `whatsapp` واضبط رابط المزوّد والتوكن على السيرفر، ثم ابعت `phone` و`message` إلى `/api/v1/whatsapp/messages`. [دليل التشغيل وأمثلة باللغات الثلاث](rest-api/README.md)
+لتشغيل خدمة HTTP المستقلة نفّذ `mvn -f rest-api/pom.xml spring-boot:run` من جذر المستودع. ابعت طلب JSON إلى `/api/v1/ai/chat` ومعه `sessionId` و`message`. لإرسال واتساب، فعّل بروفايل `whatsapp` واضبط رابط المزوّد والتوكن على السيرفر، ثم ابعت `phone` و`message` إلى `/api/v1/whatsapp/messages`، أو قالب معتمد إلى `/api/v1/whatsapp/templates`. [دليل التشغيل وأمثلة باللغات الثلاث](rest-api/README.md)
 
 ## Spring Boot Starter
 

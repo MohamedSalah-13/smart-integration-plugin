@@ -1,7 +1,10 @@
 package com.smart.integration.api;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.smart.integration.SmartIntegrationClient;
 import com.smart.integration.ai.AIServiceException;
+import com.smart.integration.whatsapp.WhatsAppSender.SendResult;
+import com.smart.integration.whatsapp.WhatsAppTemplate;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -14,6 +17,8 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+
 @RestController
 @RequestMapping("/api/v1")
 class IntegrationController {
@@ -22,6 +27,8 @@ class IntegrationController {
     static final int MAX_CHAT_MESSAGE_CHARS = 8000;
     /** WhatsApp rejects text bodies longer than this. */
     static final int MAX_WHATSAPP_MESSAGE_CHARS = 4096;
+    static final int MAX_TEMPLATE_VALUES = 20;
+    static final int MAX_TEMPLATE_VALUE_CHARS = 1024;
 
     /** Records which application used which operation. Lines never contain message text or full phone numbers. */
     static final Logger AUDIT = LoggerFactory.getLogger("smart.integration.audit");
@@ -37,7 +44,18 @@ class IntegrationController {
     record ChatReply(String reply) {}
     record WhatsAppRequest(@NotNull @Pattern(regexp = E164_PHONE) String phone,
                            @NotBlank @Size(max = MAX_WHATSAPP_MESSAGE_CHARS) String message) {}
-    record SendReceipt(boolean accepted, int providerStatusCode) {}
+    /**
+     * Template names and language codes as WhatsApp registers them, such as order_ready and en_US.
+     * Values fill the body placeholders in order and are never logged.
+     */
+    record TemplateRequest(@NotNull @Pattern(regexp = E164_PHONE) String phone,
+                           @NotNull @Pattern(regexp = "[a-z0-9_]{1,512}") String template,
+                           @NotNull @Pattern(regexp = "[A-Za-z]{2,3}(_[A-Za-z0-9]{2,4})?") String language,
+                           @Size(max = MAX_TEMPLATE_VALUES)
+                           List<@NotBlank @Size(max = MAX_TEMPLATE_VALUE_CHARS) String> values) {}
+    /** messageId is present only when the provider returned an ID for the accepted message. */
+    record SendReceipt(boolean accepted, int providerStatusCode,
+                       @JsonInclude(JsonInclude.Include.NON_NULL) String messageId) {}
 
     @PostMapping(path = "/ai/chat", consumes = MediaType.APPLICATION_JSON_VALUE)
     ChatReply chat(@Valid @RequestBody ChatRequest request,
@@ -60,11 +78,29 @@ class IntegrationController {
     SendReceipt send(@Valid @RequestBody WhatsAppRequest request,
                      @RequestAttribute(value = ApplicationAuthentication.APP_ID, required = false) String app) {
         var result = client.sendWhatsAppMessage(request.phone(), request.message());
-        String phone = request.phone();
         AUDIT.info("whatsapp app={} to=***{} chars={} accepted={} providerStatus={}", caller(app),
-                phone.substring(phone.length() - 4), request.message().length(), result.success(), result.statusCode());
+                lastFourDigits(request.phone()), request.message().length(), result.success(), result.statusCode());
+        return receipt(result);
+    }
+
+    @PostMapping(path = "/whatsapp/templates", consumes = MediaType.APPLICATION_JSON_VALUE)
+    SendReceipt sendTemplate(@Valid @RequestBody TemplateRequest request,
+                             @RequestAttribute(value = ApplicationAuthentication.APP_ID, required = false) String app) {
+        List<String> values = request.values() == null ? List.of() : request.values();
+        var result = client.sendWhatsAppTemplate(request.phone(),
+                new WhatsAppTemplate(request.template(), request.language(), values));
+        AUDIT.info("whatsapp-template app={} to=***{} template={} values={} accepted={} providerStatus={}", caller(app),
+                lastFourDigits(request.phone()), request.template(), values.size(), result.success(), result.statusCode());
+        return receipt(result);
+    }
+
+    private static SendReceipt receipt(SendResult result) {
         if (!result.success()) throw new WhatsAppSendException();
-        return new SendReceipt(true, result.statusCode());
+        return new SendReceipt(true, result.statusCode(), result.messageId());
+    }
+
+    private static String lastFourDigits(String phone) {
+        return phone.substring(phone.length() - 4);
     }
 
     /** Application IDs contain only lowercase letters, digits, '_' and '-', so this label cannot collide. */
@@ -80,6 +116,13 @@ class IntegrationController {
     @ExceptionHandler(IllegalStateException.class)
     ProblemDetail serviceUnavailable() {
         return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, "Service is not configured.");
+    }
+
+    /** The configured WhatsApp provider has no template messages. Nothing was sent. */
+    @ExceptionHandler(UnsupportedOperationException.class)
+    ProblemDetail templatesUnsupported() {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_IMPLEMENTED,
+                "The configured WhatsApp provider does not support template messages.");
     }
 
     private static class WhatsAppSendException extends RuntimeException {}

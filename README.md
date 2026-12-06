@@ -90,7 +90,7 @@ client.clearAIChat(phoneNumber); // Start a fresh conversation for this user.
 ### Run the Windows demo with Java 21 (no Maven required)
 
 1. Install Java 21. If you have several Java versions, set `JAVA_HOME` to your Java 21 installation folder.
-2. Download both files from REST API 1.0.0-beta.3 into the same folder and keep their original names: [executable JAR](https://github.com/MohamedSalah-13/smart-integration-plugin/releases/download/rest-api-v1.0.0-beta.3/smart-integration-rest-api-1.0.0-beta.3.jar) and [Windows launcher](https://github.com/MohamedSalah-13/smart-integration-plugin/releases/download/rest-api-v1.0.0-beta.3/start-demo.cmd).
+2. Download both files from REST API 1.0.0-beta.4 into the same folder and keep their original names: [executable JAR](https://github.com/MohamedSalah-13/smart-integration-plugin/releases/download/rest-api-v1.0.0-beta.4/smart-integration-rest-api-1.0.0-beta.4.jar) and [Windows launcher](https://github.com/MohamedSalah-13/smart-integration-plugin/releases/download/rest-api-v1.0.0-beta.4/start-demo.cmd).
 3. Double-click `start-demo.cmd`. It picks an available local port and opens `/demo` in your browser. If the browser does not open, copy the URL printed in the console.
 4. Try the Arabic chat or enter an order ID and phone number to preview a WhatsApp pickup notification. The preview sends no messages. Press `Ctrl+C` in the console to stop the demo.
 
@@ -102,7 +102,7 @@ Run the command below and open [the Arabic chat page](http://127.0.0.1:8083/demo
 mvn -f rest-api/pom.xml spring-boot:run "-Dspring-boot.run.profiles=demo"
 ```
 
-Run the standalone HTTP service to call AI chat and send WhatsApp messages from another language. Start it with `mvn -f rest-api/pom.xml spring-boot:run`, then POST JSON to `/api/v1/ai/chat` or `/api/v1/whatsapp/messages`. The WhatsApp route requires the messaging profile and provider credentials. [Setup and client examples](rest-api/README.md)
+Run the standalone HTTP service to call AI chat and send WhatsApp messages from another language. Start it with `mvn -f rest-api/pom.xml spring-boot:run`, then POST JSON to `/api/v1/ai/chat`, `/api/v1/whatsapp/messages`, or `/api/v1/whatsapp/templates`. The WhatsApp route requires the messaging profile and provider credentials. [Setup and client examples](rest-api/README.md)
 
 ## Spring Boot Starter
 
