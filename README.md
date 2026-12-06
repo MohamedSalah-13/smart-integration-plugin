@@ -89,7 +89,7 @@ client.clearAIChat(phoneNumber); // Start a fresh conversation for this user.
 ### Run the Windows demo with Java 21 (no Maven required)
 
 1. Install Java 21. If you have several Java versions, set `JAVA_HOME` to your Java 21 installation folder.
-2. Download both files from REST API 1.0.0-beta.1 into the same folder and keep their original names: [executable JAR](https://github.com/MohamedSalah-13/smart-integration-plugin/releases/download/rest-api-v1.0.0-beta.1/smart-integration-rest-api-1.0.0-beta.1.jar) and [Windows launcher](https://github.com/MohamedSalah-13/smart-integration-plugin/releases/download/rest-api-v1.0.0-beta.1/start-demo.cmd).
+2. Download both files from REST API 1.0.0-beta.2 into the same folder and keep their original names: [executable JAR](https://github.com/MohamedSalah-13/smart-integration-plugin/releases/download/rest-api-v1.0.0-beta.2/smart-integration-rest-api-1.0.0-beta.2.jar) and [Windows launcher](https://github.com/MohamedSalah-13/smart-integration-plugin/releases/download/rest-api-v1.0.0-beta.2/start-demo.cmd).
 3. Double-click `start-demo.cmd`. It picks an available local port and opens `/demo` in your browser. If the browser does not open, copy the URL printed in the console.
 4. Try the Arabic chat or enter an order ID and phone number to preview a WhatsApp pickup notification. The preview sends no messages. Press `Ctrl+C` in the console to stop the demo.
 

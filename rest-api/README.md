@@ -4,7 +4,7 @@ A standalone Java 21 HTTP service built on the published `smart-integration-spri
 
 ## Run locally
 
-**Windows release.** Download the JAR and `start-demo.cmd` from the [REST API beta release](https://github.com/MohamedSalah-13/smart-integration-plugin/releases/tag/rest-api-v1.0.0-beta.1) into the same folder. With Java 21 installed, double-click the script. It starts the local demo on an available port and opens `/demo` in your browser. The console also prints the URL. Press Ctrl+C in the console to stop the demo. No Maven installation is required.
+**Windows release.** Download the JAR and `start-demo.cmd` from the [REST API beta release](https://github.com/MohamedSalah-13/smart-integration-plugin/releases/tag/rest-api-v1.0.0-beta.2) into the same folder. With Java 21 installed, double-click the script. It starts the local demo on an available port and opens `/demo` in your browser. The console also prints the URL. Press Ctrl+C in the console to stop the demo. No Maven installation is required.
 
 **Try chat without an account.** The `demo` Spring profile runs a chat-only service on `127.0.0.1:8083`. Its local reply echoes your message and recalls the previous message in the same session. It uses no language model or external service.
 
@@ -39,7 +39,7 @@ From the repository root, start the API with Maven. The default AI provider is O
 mvn -f rest-api/pom.xml spring-boot:run
 ```
 
-The API listens on `http://127.0.0.1:8080`. In this source version, both chat and WhatsApp require an application key outside the local `demo` profile. Use HTTPS when accessing the API across machines.
+The API listens on `http://127.0.0.1:8080`. Since 1.0.0-beta.2, both chat and WhatsApp require an application key outside the local `demo` profile. The 1.0.0-beta.1 JAR accepts requests without a key, so replace it before running anything other than the demo. Use HTTPS when accessing the API across machines.
 
 ### Application keys
 
@@ -129,7 +129,7 @@ console.log((await response.json()).reply);
 
 ```sh
 mvn -f rest-api/pom.xml verify
-java -jar rest-api/target/smart-integration-rest-api-1.0.0-beta.1.jar
+java -jar rest-api/target/smart-integration-rest-api-1.0.0-beta.2.jar
 ```
 
 The tests start the REST API on a random port and call it over HTTP. Local mock gateways exercise chat history, WhatsApp acceptance, validation, and error responses without sending real messages or requiring provider accounts.
