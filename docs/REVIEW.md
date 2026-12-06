@@ -112,3 +112,5 @@
 - **في 1.0.0-beta.3 — جزء من النقطة المهمة رقم 5:** workflow `rest-api-release.yml` يبني JAR خدمة REST ويرفقه بالـ release.
 - **في 1.3.0 — النقطتان المهمتان 2 و3، ومعرّف الرسالة من نقاط التحسين:** رسائل template لـ Meta Cloud (`sendWhatsAppTemplate`)، و `AIServiceException` يحمل `statusCode()` و `isRetryable()`، ورد 200 بلا نص يفشل برسالة واضحة ومختبرة، و `SendResult.messageId()`. لم يُعالَج: `max_tokens` الثابت (النقطة 4)، وإعادة المحاولة التلقائية.
 - **ترقية الـ actions:** `checkout` v7 و `setup-java` v6 و `upload-artifact` v7 في ملفات الـ workflow الثلاثة.
+- **2026-12-06 — نُشر 1.3.0 على Maven Central** للمكتبة والـ starter من commit `ff6bed1`.
+- **في REST 1.0.0-beta.4:** الخدمة مبنية على الـ starter 1.3.0، وفيها مسار `/api/v1/whatsapp/templates` ومعرّف الرسالة في رد الإرسال.

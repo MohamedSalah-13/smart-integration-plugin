@@ -188,6 +188,26 @@ class IntegrationHttpTest {
     }
 
     @Test
+    void providerWithoutTemplatesAnswersNotImplementedAndSendsNothing() {
+        int before = sends.get();
+        var response = http.postForEntity("/api/v1/whatsapp/templates", authenticated(
+                Map.of("phone", "+201111111111", "template", "order_ready", "language", "ar"), "orders-test-key"), String.class);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_IMPLEMENTED);
+        assertThat(response.getBody()).contains("does not support template messages");
+        assertThat(sends.get()).isEqualTo(before);
+    }
+
+    @Test
+    void receiptOmitsMessageIdWhenTheProviderReturnsNone() {
+        var result = http.postForEntity("/api/v1/whatsapp/messages",
+                authenticated(Map.of("phone", "+201111111111", "message", "hello"), "orders-test-key"), JsonNode.class);
+
+        assertThat(result.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(result.getBody().has("messageId")).isFalse();
+    }
+
+    @Test
     void providerFailuresDoNotExposeProviderResponses() {
         var ai = http.postForEntity("/api/v1/ai/chat", authenticated(Map.of("sessionId","A", "message","fail"), "orders-test-key"), String.class);
         var wa = http.postForEntity("/api/v1/whatsapp/messages", authenticated(Map.of("phone","+201111111111", "message","fail"), "orders-test-key"), String.class);
