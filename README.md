@@ -246,7 +246,7 @@ Pass the template name and language exactly as registered. The values fill the b
 mvn test
 ```
 
-The tests cover provider payloads, failures, and concurrent access to chat history. They use a local mock HTTP server (`com.sun.net.httpserver`) and run without live provider accounts.
+Run it from the repository root to test the library and the Spring Boot starter. The tests cover provider payloads, failures, and concurrent access to chat history. They use a local mock HTTP server (`com.sun.net.httpserver`) and run without live provider accounts.
 
 ## Build
 
@@ -254,7 +254,7 @@ The tests cover provider payloads, failures, and concurrent access to chat histo
 mvn package
 ```
 
-This produces `target/smart-integration-plugin-1.3.0.jar`.
+The root `pom.xml` is the parent of the library in `library/` and the starter in `spring-boot-starter/`, and its `revision` property sets the version of both. Between releases it ends in `-SNAPSHOT`, so a local build never replaces a published version in your Maven repository. The library JAR is written to `library/target/`.
 
 ## Publishing to Maven Central
 
@@ -273,9 +273,9 @@ This produces `target/smart-integration-plugin-1.3.0.jar`.
 
 ### Publish a release
 
-Update the versions in the library, starter, and example POMs, push the changes, and publish a GitHub release from that commit. The tag must match the new version and may include a leading `v`. [Create a release](https://github.com/MohamedSalah-13/smart-integration-plugin/releases/new)
+Set `revision` in the root `pom.xml` to the new version without `-SNAPSHOT`, and set `smart-integration.version` in both example POMs to the same version. Push the changes and publish a GitHub release from that commit. The tag must match the new version and may include a leading `v`. After the release, set `revision` to the next version with `-SNAPSHOT`. [Create a release](https://github.com/MohamedSalah-13/smart-integration-plugin/releases/new)
 
-GitHub Actions checks the tag against the POM version and tests both the library and the standalone consumer. It signs and publishes both artifacts with their sources and Javadoc. Once Central has published them, it runs the Spring Boot example against a fresh Maven repository. [Release workflow](https://github.com/MohamedSalah-13/smart-integration-plugin/actions/workflows/publish.yml) · [Central deployments](https://central.sonatype.com/publishing/deployments)
+GitHub Actions checks the tag against `revision` and tests the library, the starter, and both examples. It signs the parent POM, the library, and the starter, and publishes them with their sources and Javadoc as one deployment. Once Central has published them, it runs the Spring Boot example against a fresh Maven repository. [Release workflow](https://github.com/MohamedSalah-13/smart-integration-plugin/actions/workflows/publish.yml) · [Central deployments](https://central.sonatype.com/publishing/deployments)
 
 ## License
 

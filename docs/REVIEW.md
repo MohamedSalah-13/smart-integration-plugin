@@ -114,3 +114,5 @@
 - **ترقية الـ actions:** `checkout` v7 و `setup-java` v6 و `upload-artifact` v7 في ملفات الـ workflow الثلاثة.
 - **2026-12-06 — نُشر 1.3.0 على Maven Central** للمكتبة والـ starter من commit `ff6bed1`.
 - **في REST 1.0.0-beta.4:** الخدمة مبنية على الـ starter 1.3.0، وفيها مسار `/api/v1/whatsapp/templates` ومعرّف الرسالة في رد الإرسال.
+- **2026-12-09 — نُشر REST `1.0.0-beta.4`** من commit `c6642c2`، فصارت روابط التحميل في الـ READMEs تعمل.
+- **POM أب و SNAPSHOT — النقطة المهمة رقم 5:** `pom.xml` في الجذر صار أبًا للمكتبة (انتقلت إلى `library/`) وللـ starter، ونسختهما في خاصية `revision` واحدة، و `master` على `1.4.0-SNAPSHOT`. الـ `flatten-maven-plugin` يكتب النسخة الفعلية في الـ POMs المنشورة، و `publish.yml` يتحقق من الـ tag مقابل `revision` وينشر الـ POM الأب والمكتبة والـ starter في عملية نشر واحدة. الـ CI يختبر المثالين على نسخة الـ build الحالية. لم يُعالَج: Maven wrapper، ونسخ الأمثلة وخدمة REST ما زالت تُحدَّث يدويًا عند كل إصدار.

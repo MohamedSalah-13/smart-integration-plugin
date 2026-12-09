@@ -246,7 +246,7 @@ var sent = client.sendWhatsAppTemplate("+201234567890",
 mvn test
 ```
 
-الاختبارات بتغطي الـ providers، بناء الـ payloads، حالات الفشل، وسلوكيات الـ concurrency الخاصة بالـ AI session history — كلها ضد سيرفر HTTP محلي وهمي (`com.sun.net.httpserver`)، من غير أي استدعاء شبكة حقيقي.
+شغّله من جذر المستودع عشان يختبر المكتبة والـ Spring Boot starter. الاختبارات بتغطي الـ providers، بناء الـ payloads، حالات الفشل، وسلوكيات الـ concurrency الخاصة بالـ AI session history — كلها ضد سيرفر HTTP محلي وهمي (`com.sun.net.httpserver`)، من غير أي استدعاء شبكة حقيقي.
 
 ## البناء
 
@@ -254,7 +254,7 @@ mvn test
 mvn package
 ```
 
-بينتج `target/smart-integration-plugin-1.3.0.jar`.
+ملف `pom.xml` في الجذر هو الأب للمكتبة في `library/` وللـ starter في `spring-boot-starter/`، والخاصية `revision` فيه بتحدد نسخة الاتنين. بين الإصدارات بتنتهي النسخة بـ `-SNAPSHOT`، فالبناء المحلي عمره ما يكتب فوق نسخة منشورة في مستودع Maven عندك. ملف JAR المكتبة بيتكتب في `library/target/`.
 
 ## نشر إصدار على Maven Central
 
@@ -273,9 +273,9 @@ mvn package
 
 ### نشر إصدار جديد
 
-حدّث رقم النسخة في ملفات Maven للمكتبة والـStarter والأمثلة وارفع التغييرات، ثم انشر GitHub Release من الـcommit المطلوب بتاج يطابق النسخة الجديدة. التاج يقبل البادئة `v`. [إنشاء GitHub Release](https://github.com/MohamedSalah-13/smart-integration-plugin/releases/new)
+اضبط `revision` في `pom.xml` الجذري على النسخة الجديدة من غير `-SNAPSHOT`، واضبط `smart-integration.version` في ملفي POM للمثالين على نفس النسخة. ارفع التغييرات، ثم انشر GitHub Release من نفس الـcommit بتاج يطابق النسخة الجديدة. التاج يقبل البادئة `v`. بعد الإصدار، اضبط `revision` على النسخة التالية مع `-SNAPSHOT`. [إنشاء GitHub Release](https://github.com/MohamedSalah-13/smart-integration-plugin/releases/new)
 
-عند نشر الـRelease، تتحقق GitHub Actions من تطابق التاج مع نسخة الـPOM، وتختبر المكتبة والمشروع المستقل. بعدها توقّع وتنشر الحزمتين مع ملفات المصادر وJavadoc. وبعد النشر تشغّل مثال Spring Boot بمخزن Maven فارغ للتحقق من التنزيل. تقدر تتابع التنفيذ في [سجل النشر](https://github.com/MohamedSalah-13/smart-integration-plugin/actions/workflows/publish.yml) و[عمليات نشر Central](https://central.sonatype.com/publishing/deployments).
+عند نشر الـRelease، تتحقق GitHub Actions من تطابق التاج مع `revision`، وتختبر المكتبة والـStarter والمثالين. بعدها توقّع الـPOM الأب والمكتبة والـStarter وتنشرهم مع ملفات المصادر وJavadoc في عملية نشر واحدة. وبعد النشر تشغّل مثال Spring Boot بمخزن Maven فارغ للتحقق من التنزيل. تقدر تتابع التنفيذ في [سجل النشر](https://github.com/MohamedSalah-13/smart-integration-plugin/actions/workflows/publish.yml) و[عمليات نشر Central](https://central.sonatype.com/publishing/deployments).
 
 ## الرخصة
 

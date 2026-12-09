@@ -21,21 +21,21 @@ jobs:
           distribution: "temurin"
           cache: "maven"
 
-      - name: Test and install the library
+      - name: Test and install the library and starter
         run: mvn --batch-mode --no-transfer-progress install
 
-      - name: Verify standalone Java consumer
+      - name: Read the version of this build
+        run: echo "LIBRARY_VERSION=$(python3 -c "import xml.etree.ElementTree as ET; print(ET.parse('pom.xml').findtext('{*}properties/{*}revision'))")" >> "$GITHUB_ENV"
+
+      - name: Verify standalone Java consumer against this build
         working-directory: examples/order-notifications
-        run: mvn --batch-mode --no-transfer-progress verify
+        run: mvn --batch-mode --no-transfer-progress "-Dsmart-integration.version=$LIBRARY_VERSION" verify
 
-      - name: Test and install the Spring Boot starter
-        working-directory: spring-boot-starter
-        run: mvn --batch-mode --no-transfer-progress install
-
-      - name: Verify the Spring Boot example
+      - name: Verify the Spring Boot example against this build
         working-directory: examples/spring-boot-order-notifications
-        run: mvn --batch-mode --no-transfer-progress verify
+        run: mvn --batch-mode --no-transfer-progress "-Dsmart-integration.version=$LIBRARY_VERSION" verify
 
+      # The REST API builds against the starter version it pins, as published on Maven Central.
       - name: Verify standalone REST API
         working-directory: rest-api
         run: mvn --batch-mode --no-transfer-progress verify
@@ -46,7 +46,7 @@ jobs:
         with:
           name: surefire-reports
           path: |
-            target/surefire-reports/
+            library/target/surefire-reports/
             examples/order-notifications/target/surefire-reports/
             spring-boot-starter/target/surefire-reports/
             examples/spring-boot-order-notifications/target/surefire-reports/
