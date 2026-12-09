@@ -14,12 +14,14 @@
     <version>1.0.0-SNAPSHOT</version>
     <properties>
         <java.version>21</java.version>
+        <!-- Published starter version. CI and the release workflow override it to test the current build. -->
+        <smart-integration.version>1.3.0</smart-integration.version>
     </properties>
     <dependencies>
         <dependency>
             <groupId>io.github.mohamedsalah-13</groupId>
             <artifactId>smart-integration-spring-boot-starter</artifactId>
-            <version>1.3.0</version>
+            <version>${smart-integration.version}</version>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>

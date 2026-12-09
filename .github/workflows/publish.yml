@@ -32,47 +32,40 @@ jobs:
         env:
           RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: |
-          read -r version starter_version < <(python3 -c "import xml.etree.ElementTree as ET; print(*(ET.parse(p).findtext('{*}version') for p in ('pom.xml', 'spring-boot-starter/pom.xml')))")
-          if [[ "${RELEASE_TAG#v}" != "$version" || "$version" != "$starter_version" || "$version" == *-SNAPSHOT ]]; then
-            echo "::error::Release tag must match the non-snapshot POM version ($version or v$version)."
+          version=$(python3 -c "import xml.etree.ElementTree as ET; print(ET.parse('pom.xml').findtext('{*}properties/{*}revision'))")
+          if [[ "${RELEASE_TAG#v}" != "$version" || "$version" == *-SNAPSHOT ]]; then
+            echo "::error::Release tag must match the non-snapshot revision in pom.xml ($version or v$version)."
             exit 1
           fi
           echo "LIBRARY_VERSION=$version" >> "$GITHUB_ENV"
 
-      - name: Test and install the tagged library
+      - name: Test and install the tagged library and starter
         run: mvn --batch-mode --no-transfer-progress install
 
       - name: Verify the standalone consumer against this release
         run: mvn --batch-mode --no-transfer-progress -f examples/order-notifications/pom.xml "-Dsmart-integration.version=$LIBRARY_VERSION" verify
 
-      - name: Test and install the Spring Boot starter
-        run: mvn --batch-mode --no-transfer-progress -f spring-boot-starter/pom.xml install
-
       - name: Verify the Spring Boot example before publishing
-        run: mvn --batch-mode --no-transfer-progress -f examples/spring-boot-order-notifications/pom.xml verify
+        run: mvn --batch-mode --no-transfer-progress -f examples/spring-boot-order-notifications/pom.xml "-Dsmart-integration.version=$LIBRARY_VERSION" verify
 
-      - name: Sign and publish both artifacts to Maven Central
+      # The parent, library, and starter are published together as one Central deployment.
+      - name: Sign and publish the parent, library, and starter to Maven Central
         env:
           CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
           CENTRAL_PASSWORD: ${{ secrets.CENTRAL_PASSWORD }}
           MAVEN_GPG_KEY: ${{ secrets.MAVEN_GPG_KEY }}
           MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
         run: |
-          publish() {
-            local pom="$1" artifact="$2" status
-            status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
-              "https://repo.maven.apache.org/maven2/io/github/mohamedsalah-13/$artifact/$LIBRARY_VERSION/$artifact-$LIBRARY_VERSION.jar")
-            case "$status" in
-              200) echo "$artifact $LIBRARY_VERSION is already available on Central" ;;
-              404) mvn --batch-mode --no-transfer-progress -f "$pom" -Pcentral-release -DskipTests deploy ;;
-              *) echo "::error::Could not check Maven Central for $artifact (HTTP $status)"; return 1 ;;
-            esac
-          }
-          publish pom.xml smart-integration-plugin
-          publish spring-boot-starter/pom.xml smart-integration-spring-boot-starter
+          status=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+            "https://repo.maven.apache.org/maven2/io/github/mohamedsalah-13/smart-integration-plugin/$LIBRARY_VERSION/smart-integration-plugin-$LIBRARY_VERSION.jar")
+          case "$status" in
+            200) echo "Version $LIBRARY_VERSION is already available on Central" ;;
+            404) mvn --batch-mode --no-transfer-progress -Pcentral-release -DskipTests deploy ;;
+            *) echo "::error::Could not check Maven Central for version $LIBRARY_VERSION (HTTP $status)"; exit 1 ;;
+          esac
 
       - name: Verify the published starter from a fresh Maven repository
         run: |
           repo="$(mktemp -d)"
           mvn --batch-mode --no-transfer-progress "-Dmaven.repo.local=$repo" \
-            -f examples/spring-boot-order-notifications/pom.xml clean verify
+            -f examples/spring-boot-order-notifications/pom.xml "-Dsmart-integration.version=$LIBRARY_VERSION" clean verify
