@@ -57,6 +57,19 @@ Give each client only its own key. In the examples below, set the client's `APP_
 
 Each application may send 60 requests per minute across all routes. The minute starts with the application's first request. Further requests return HTTP 429 with a `Retry-After` header giving the seconds until the allowance resets. Requests with a missing or unknown key do not count. Requests refused for a missing permission do count. To change the allowance, set `integration.api.requests-per-minute` or the environment variable `INTEGRATION_API_REQUESTSPERMINUTE` to a whole number of at least 1 before starting the server. The allowance is counted in memory by each running instance.
 
+### WhatsApp and other providers
+
+To enable WhatsApp, set these variables **before starting the service**. This PowerShell example assumes you have set `WHATSAPP_TOKEN` in your environment to your provider's actual token.
+
+```powershell
+$env:SPRING_PROFILES_ACTIVE = 'whatsapp'
+$env:WHATSAPP_URL = 'https://your-gateway.example/messages'
+$env:WHATSAPP_PROVIDER = 'generic'
+mvn -f rest-api/pom.xml spring-boot:run
+```
+
+The generic provider sends JSON fields `phone` and `message` with Bearer authentication. Configure other built-in AI and WhatsApp providers through the starter's `smart-integration` settings. For example, set `SMART_INTEGRATION_AI_PROVIDER=openai`, `SMART_INTEGRATION_AI_APIKEY`, and `SMART_INTEGRATION_AI_MODEL` together. [Application configuration](src/main/resources/application.yml) · [Starter settings](../README.md#spring-boot-starter)
+
 ### Permissions
 
 By default an application may use every route. To limit one, list the operations it may use:
@@ -74,17 +87,6 @@ integration:
 ### Request size
 
 The service reads at most 131,072 bytes (128 KiB) of a request body under `/api/`. That fits the largest valid request, a template send with 20 values of 1,024 characters, even from a client that escapes every character as `\uXXXX`. A larger body returns HTTP 413 with a problem detail before it is parsed, whether the client declares its `Content-Length` or streams it in chunks. To change the limit, set `integration.api.max-request-bytes` or the environment variable `INTEGRATION_API_MAXREQUESTBYTES` to a whole number of at least 1 before starting the server. The limit also applies in the demo. It is checked before the key, so these requests do not count against the allowance.
-
-To enable WhatsApp, set these variables **before starting the service**. This PowerShell example assumes you have set `WHATSAPP_TOKEN` in your environment to your provider's actual token.
-
-```powershell
-$env:SPRING_PROFILES_ACTIVE = 'whatsapp'
-$env:WHATSAPP_URL = 'https://your-gateway.example/messages'
-$env:WHATSAPP_PROVIDER = 'generic'
-mvn -f rest-api/pom.xml spring-boot:run
-```
-
-The generic provider sends JSON fields `phone` and `message` with Bearer authentication. Configure other built-in AI and WhatsApp providers through the starter's `smart-integration` settings. For example, set `SMART_INTEGRATION_AI_PROVIDER=openai`, `SMART_INTEGRATION_AI_APIKEY`, and `SMART_INTEGRATION_AI_MODEL` together. [Application configuration](src/main/resources/application.yml) · [Starter settings](../README.md#spring-boot-starter)
 
 ## HTTP contract
 
