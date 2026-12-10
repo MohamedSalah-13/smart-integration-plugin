@@ -1,6 +1,8 @@
 package com.smart.integration.ai;
 
 import java.io.IOException;
+import java.time.Duration;
+import java.util.Optional;
 
 /**
  * Thrown when a chat request does not produce a reply: the provider returned an error status,
@@ -16,6 +18,7 @@ public class AIServiceException extends Exception {
 
     private final int statusCode;
     private final boolean retryable;
+    private final Duration retryAfter;
 
     /** A failure without an HTTP status that retrying will not fix. */
     public AIServiceException(String message) {
@@ -29,13 +32,23 @@ public class AIServiceException extends Exception {
 
     /** A failure reported by the provider. Status 408, 429, and 5xx responses are retryable. */
     public AIServiceException(String message, int statusCode) {
-        this(message, statusCode, statusCode == 408 || statusCode == 429 || statusCode >= 500, null);
+        this(message, statusCode, null);
+    }
+
+    /** A failure reported by the provider, with the wait it asked for in a Retry-After header, or null. */
+    AIServiceException(String message, int statusCode, Duration retryAfter) {
+        this(message, statusCode, statusCode == 408 || statusCode == 429 || statusCode >= 500, null, retryAfter);
     }
 
     AIServiceException(String message, int statusCode, boolean retryable, Throwable cause) {
+        this(message, statusCode, retryable, cause, null);
+    }
+
+    private AIServiceException(String message, int statusCode, boolean retryable, Throwable cause, Duration retryAfter) {
         super(message, cause);
         this.statusCode = statusCode;
         this.retryable = retryable;
+        this.retryAfter = retryAfter;
     }
 
     /** The provider's HTTP status, or {@link #NO_STATUS} when the request failed without a response. */
@@ -50,5 +63,14 @@ public class AIServiceException extends Exception {
      */
     public boolean isRetryable() {
         return retryable;
+    }
+
+    /**
+     * How long the provider asked callers to wait before trying again, when a built-in provider's error response
+     * carried a {@code retry-after-ms} or {@code retry-after} header in milliseconds or seconds. Empty otherwise,
+     * including for a Retry-After given as a date.
+     */
+    public Optional<Duration> retryAfter() {
+        return Optional.ofNullable(retryAfter);
     }
 }

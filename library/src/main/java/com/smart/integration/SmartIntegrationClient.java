@@ -137,6 +137,7 @@ public class SmartIntegrationClient implements AutoCloseable {
         private String aiApiKey;
         private String aiModel;
         private Integer aiMaxTokens;
+        private int aiRetries;
         private String aiSystemPrompt = DEFAULT_SYSTEM_PROMPT;
 
         public Builder withWhatsApp(WhatsAppProvider provider, String apiUrl, String apiToken) {
@@ -226,10 +227,11 @@ public class SmartIntegrationClient implements AutoCloseable {
                     throw new IllegalStateException(
                             "withAIMaxTokens applies only to built-in AI providers; set the limit in your ChatProvider");
                 }
-                return new AIService(customAI, aiSystemPrompt, aiModel, aiEndpoint, aiTimeout);
+                return new AIService(customAI, aiSystemPrompt, aiModel, aiEndpoint, aiTimeout, aiRetries);
             }
             return aiProvider == null ? null
-                    : new AIService(aiProvider, aiApiKey, aiSystemPrompt, aiModel, aiEndpoint, aiTimeout, aiMaxTokens);
+                    : new AIService(aiProvider, aiApiKey, aiSystemPrompt, aiModel, aiEndpoint, aiTimeout, aiMaxTokens,
+                    aiRetries);
         }
 
         /** اختياري: يحدد موديل مختلف عن الافتراضي الخاص بالـ provider (موصى به). */
@@ -255,6 +257,26 @@ public class SmartIntegrationClient implements AutoCloseable {
         public Builder withAIMaxTokens(int maxTokens) {
             if (maxTokens < 1) throw new IllegalArgumentException("maxTokens must be positive");
             this.aiMaxTokens = maxTokens;
+            return this;
+        }
+
+        /**
+         * Sends a message again after a failure that {@link AIServiceException#isRetryable()} marks retryable: HTTP
+         * 408, 429 and 5xx, timeouts, and network failures. It waits the provider's Retry-After when the response
+         * has one, and otherwise a random wait of up to 1, 2, 4 and then 8 seconds. A provider that asks for more
+         * than 30 seconds gets no retry. The message's session waits for the retries, and its history changes only
+         * when a reply arrives. Each attempt has the full {@link #withAITimeout(Duration)}. Without this setting, each
+         * message is sent once.
+         *
+         * @param retries how many more times to send a message, from 0 to {@link AIService#MAX_RETRIES}
+         * @return this builder
+         * @throws IllegalArgumentException if {@code retries} is out of range
+         */
+        public Builder withAIRetries(int retries) {
+            if (retries < 0 || retries > AIService.MAX_RETRIES) {
+                throw new IllegalArgumentException("retries must be between 0 and " + AIService.MAX_RETRIES);
+            }
+            this.aiRetries = retries;
             return this;
         }
 

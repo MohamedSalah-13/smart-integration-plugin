@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -24,6 +25,12 @@ public class AIService implements AutoCloseable {
     private static final Logger log = LoggerFactory.getLogger(AIService.class);
     private static final String DEFAULT_SESSION = "__default__";
     private static final int MAX_HISTORY_MESSAGES = 20; // لا يشمل الـ system prompt
+    /** The most retries {@code retries} may ask for. */
+    public static final int MAX_RETRIES = 5;
+    private static final long FIRST_BACKOFF_MILLIS = 1000;
+    private static final long MAX_BACKOFF_MILLIS = 8000;
+    /** A provider that asks for a longer wait gets no retry, so the caller is not held for minutes. */
+    static final Duration MAX_RETRY_AFTER = Duration.ofSeconds(30);
 
     private final ConversationSessions sessions;
     private final ChatProvider provider;
@@ -32,7 +39,15 @@ public class AIService implements AutoCloseable {
     private final String systemPrompt;
     private final URI endpoint;
     private final Duration timeout;
+    private final int retries;
     private final AtomicBoolean closed = new AtomicBoolean();
+    /** Waits between attempts. Tests replace it so they do not sleep. */
+    Pause pause = Thread::sleep;
+
+    @FunctionalInterface
+    interface Pause {
+        void sleep(Duration duration) throws InterruptedException;
+    }
 
     public AIService(AIProvider provider, String apiKey, String systemPrompt) {
         this(provider, apiKey, systemPrompt, null);
@@ -58,13 +73,33 @@ public class AIService implements AutoCloseable {
      */
     public AIService(AIProvider provider, String apiKey, String systemPrompt, String model,
                      URI endpoint, Duration timeout, Integer maxTokens) {
-        this(provider, apiKey, systemPrompt, model, endpoint, timeout, maxTokens, new ConversationSessions());
+        this(provider, apiKey, systemPrompt, model, endpoint, timeout, maxTokens, 0);
+    }
+
+    /**
+     * Creates a service for a built-in provider that sends a message again after a retryable failure.
+     *
+     * @param maxTokens the most tokens one reply may generate, or null for the provider's default
+     * @param retries   how many more times to send a message after a failure that {@link AIServiceException#isRetryable()}
+     *                  marks retryable, from 0 to {@link #MAX_RETRIES}. 0 sends each message once.
+     * @throws IllegalArgumentException if {@code maxTokens} is less than 1, {@code retries} is out of range, or
+     *                                  {@code apiKey} is blank for a provider other than {@link AIProvider#LOCAL}
+     */
+    public AIService(AIProvider provider, String apiKey, String systemPrompt, String model,
+                     URI endpoint, Duration timeout, Integer maxTokens, int retries) {
+        this(provider, apiKey, systemPrompt, model, endpoint, timeout, maxTokens, retries, new ConversationSessions());
     }
 
     AIService(AIProvider provider, String apiKey, String systemPrompt, String model,
               URI endpoint, Duration timeout, Integer maxTokens, ConversationSessions sessions) {
+        this(provider, apiKey, systemPrompt, model, endpoint, timeout, maxTokens, 0, sessions);
+    }
+
+    AIService(AIProvider provider, String apiKey, String systemPrompt, String model,
+              URI endpoint, Duration timeout, Integer maxTokens, int retries, ConversationSessions sessions) {
         if (provider == null) throw new IllegalArgumentException("AIProvider must not be null");
         if (maxTokens != null && maxTokens < 1) throw new IllegalArgumentException("maxTokens must be positive");
+        this.retries = checkedRetries(retries);
         if (provider != AIProvider.LOCAL && (apiKey == null || apiKey.isBlank())) {
             throw new IllegalArgumentException("API Key is missing for provider: " + provider.name());
         }
@@ -79,6 +114,20 @@ public class AIService implements AutoCloseable {
     }
 
     public AIService(ChatProvider provider, String systemPrompt, String model, URI endpoint, Duration timeout) {
+        this(provider, systemPrompt, model, endpoint, timeout, 0);
+    }
+
+    /**
+     * Creates a service for an application's provider that sends a message again after a retryable failure.
+     * The provider's own {@link AIServiceException} decides whether a failure is retryable; any other
+     * {@link java.io.IOException}, including a timeout, is.
+     *
+     * @param retries how many more times to send a message after a retryable failure, from 0 to {@link #MAX_RETRIES}
+     * @throws IllegalArgumentException if {@code retries} is out of range
+     */
+    public AIService(ChatProvider provider, String systemPrompt, String model, URI endpoint, Duration timeout,
+                     int retries) {
+        this.retries = checkedRetries(retries);
         this.provider = Objects.requireNonNull(provider, "provider");
         this.providerName = "custom AI provider";
         this.systemPrompt = systemPrompt;
@@ -127,7 +176,55 @@ public class AIService implements AutoCloseable {
         }
     }
 
+    private static int checkedRetries(int retries) {
+        if (retries < 0 || retries > MAX_RETRIES) {
+            throw new IllegalArgumentException("retries must be between 0 and " + MAX_RETRIES);
+        }
+        return retries;
+    }
+
+    /** Sends the same request again after a retryable failure. The caller holds the session, so history waits. */
     private String requestReply(List<ChatMessage> messages) throws AIServiceException {
+        for (int retry = 1; ; retry++) {
+            try {
+                return requestOnce(messages);
+            } catch (AIServiceException failure) {
+                Duration wait = retryDelay(failure, retry);
+                if (wait == null) throw failure;
+                log.info("Retrying AI request to {} in {} ms after {} (retry {} of {})",
+                        providerName, wait.toMillis(), describe(failure), retry, retries);
+                try {
+                    pause.sleep(wait);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    throw failure;
+                }
+                if (closed.get()) throw failure; // Closed during the wait: the HTTP client is gone.
+            }
+        }
+    }
+
+    /**
+     * Returns the wait before retry number {@code retry}, or null to give up. Uses the provider's Retry-After
+     * when it sent one, and otherwise waits 0.5 to 1 seconds, then 1 to 2, doubling up to 4 to 8 seconds.
+     */
+    private Duration retryDelay(AIServiceException failure, int retry) {
+        if (retry > retries || !failure.isRetryable() || closed.get() || Thread.currentThread().isInterrupted()) {
+            return null;
+        }
+        var asked = failure.retryAfter();
+        if (asked.isPresent()) return asked.get().compareTo(MAX_RETRY_AFTER) <= 0 ? asked.get() : null;
+        long backoff = Math.min(MAX_BACKOFF_MILLIS, FIRST_BACKOFF_MILLIS << Math.min(retry - 1, 10));
+        return Duration.ofMillis(backoff / 2 + ThreadLocalRandom.current().nextLong(backoff / 2 + 1));
+    }
+
+    /** Names a failure for the log without its message, which may carry provider details. */
+    private static String describe(AIServiceException failure) {
+        if (failure.statusCode() != AIServiceException.NO_STATUS) return "HTTP " + failure.statusCode();
+        return failure.getCause() == null ? "a failure" : failure.getCause().getClass().getSimpleName();
+    }
+
+    private String requestOnce(List<ChatMessage> messages) throws AIServiceException {
         log.debug("Sending AI request to {}", providerName);
         try {
             String response = provider.reply(new ChatRequest(endpoint, timeout, model, messages));
