@@ -32,6 +32,45 @@ class SmartIntegrationAutoConfigurationTest {
     }
 
     @Test
+    void retriesSendAMessageAgainAfterARetryableFailure() throws Exception {
+        var requests = new java.util.concurrent.atomic.AtomicInteger();
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/", exchange -> {
+            exchange.getRequestBody().readAllBytes();
+            boolean fail = requests.incrementAndGet() % 2 == 1;
+            byte[] response = (fail ? "{}" : "{\"message\":{\"content\":\"ok\"}}").getBytes(StandardCharsets.UTF_8);
+            if (fail) exchange.getResponseHeaders().add("Retry-After", "0");
+            exchange.sendResponseHeaders(fail ? 503 : 200, response.length);
+            exchange.getResponseBody().write(response);
+            exchange.close();
+        });
+        server.start();
+        try {
+            String endpoint = "smart-integration.ai.endpoint=http://127.0.0.1:" + server.getAddress().getPort() + "/api/chat";
+            runner.withPropertyValues("smart-integration.ai.provider=local", endpoint, "smart-integration.ai.retries=1")
+                    .run(context -> assertThat(context.getBean(SmartIntegrationClient.class).askAI("hi")).isEqualTo("ok"));
+            assertThat(requests.get()).isEqualTo(2);
+
+            runner.withPropertyValues("smart-integration.ai.provider=local", endpoint).run(context ->
+                    assertThatThrownBy(() -> context.getBean(SmartIntegrationClient.class).askAI("hi"))
+                            .hasMessageContaining("HTTP 503"));
+            assertThat(requests.get()).isEqualTo(3);
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void closingTheContextClosesTheClient() {
+        var client = new AtomicReference<SmartIntegrationClient>();
+        runner.withPropertyValues("smart-integration.ai.provider=local")
+                .run(context -> client.set(context.getBean(SmartIntegrationClient.class)));
+
+        assertThatThrownBy(() -> client.get().askAI("hi"))
+                .isInstanceOf(IllegalStateException.class).hasMessage("SmartIntegrationClient is closed");
+    }
+
+    @Test
     void applicationClientTakesPrecedence() {
         var custom = new SmartIntegrationClient.Builder().build();
         runner.withBean(SmartIntegrationClient.class, () -> custom)
@@ -44,9 +83,11 @@ class SmartIntegrationAutoConfigurationTest {
     @Test
     void bindsMaxTokensWithTheOtherAiSettings() {
         runner.withPropertyValues("smart-integration.ai.provider=local", "smart-integration.ai.model=m",
-                "smart-integration.ai.timeout=5s", "smart-integration.ai.max-tokens=2048").run(context ->
+                "smart-integration.ai.timeout=5s", "smart-integration.ai.max-tokens=2048",
+                "smart-integration.ai.retries=2").run(context ->
                 assertThat(context.getBean(SmartIntegrationProperties.class).ai()).isEqualTo(
-                        new SmartIntegrationProperties.Ai(AIProvider.LOCAL, null, null, Duration.ofSeconds(5), "m", null, 2048)));
+                        new SmartIntegrationProperties.Ai(AIProvider.LOCAL, null, null, Duration.ofSeconds(5), "m", null,
+                                2048, 2)));
         runner.withPropertyValues("smart-integration.ai.provider=local", "smart-integration.ai.model=m").run(context ->
                 assertThat(context.getBean(SmartIntegrationProperties.class).ai()).isEqualTo(
                         new SmartIntegrationProperties.Ai(AIProvider.LOCAL, null, null, null, "m", null)));
@@ -88,6 +129,8 @@ class SmartIntegrationAutoConfigurationTest {
             "ai.provider=local|ai.timeout=0s, ai.timeout",
             "ai.provider=local|ai.max-tokens=0, ai.max-tokens",
             "ai.provider=local|ai.max-tokens=-1, ai.max-tokens",
+            "ai.provider=local|ai.retries=-1, ai.retries",
+            "ai.provider=local|ai.retries=6, ai.retries",
             "ai.provider=local|ai.max-tokens=many, ai.max-tokens",
             "whatsapp.provider=generic, whatsapp.endpoint",
             "whatsapp.provider=generic|whatsapp.endpoint=https://example.test/send, whatsapp.token",

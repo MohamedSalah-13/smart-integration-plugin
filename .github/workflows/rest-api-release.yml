@@ -43,7 +43,7 @@ jobs:
 
       # The REST API builds against the library and starter published on Maven Central.
       - name: Test and package the tagged REST API
-        run: mvn --batch-mode --no-transfer-progress -f rest-api/pom.xml verify
+        run: ./mvnw --batch-mode --no-transfer-progress -f rest-api/pom.xml verify
 
       - name: Attach the JAR and Windows launcher to the release
         env:

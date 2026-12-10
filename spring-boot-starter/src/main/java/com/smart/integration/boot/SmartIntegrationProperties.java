@@ -22,9 +22,11 @@ public record SmartIntegrationProperties(Ai ai, WhatsApp whatsapp) {
      * @param systemPrompt the instructions sent before each conversation
      * @param maxTokens    the most tokens one reply may generate, including reasoning tokens. Without it, openai,
      *                     groq, and anthropic receive 1000, and google-gemini and local apply their own limit.
+     * @param retries      how many more times to send a message after a retryable failure, from 0 to 5.
+     *                     Without it, each message is sent once.
      */
     public record Ai(AIProvider provider, String apiKey, URI endpoint, Duration timeout,
-                     String model, String systemPrompt, Integer maxTokens) {
+                     String model, String systemPrompt, Integer maxTokens, Integer retries) {
         // Spring binds through this constructor. The one below keeps 1.3.0's six-argument constructor calls working.
         @ConstructorBinding
         public Ai {
@@ -32,7 +34,7 @@ public record SmartIntegrationProperties(Ai ai, WhatsApp whatsapp) {
 
         public Ai(AIProvider provider, String apiKey, URI endpoint, Duration timeout,
                   String model, String systemPrompt) {
-            this(provider, apiKey, endpoint, timeout, model, systemPrompt, null);
+            this(provider, apiKey, endpoint, timeout, model, systemPrompt, null, null);
         }
 
         @Override

@@ -13,12 +13,12 @@
 - **الذكاء الاصطناعي**: OpenAI, Google Gemini, Anthropic (Claude), Groq, أو موديل محلي عبر Ollama — بنفس الكود بغض النظر عن الـ provider.
 - **واتساب**: إرسال رسائل نصية عبر UltraMsg, Meta Cloud API, WaSenderAPI, أو أي provider تاني بيستخدم JSON + Bearer token (Generic).
 
-مبني بـ Java 21 و Maven.
+مبني بـ Java 21 و Maven. التغييرات في كل إصدار موجودة في [CHANGELOG.md](CHANGELOG.md) (بالإنجليزي).
 
 ## المتطلبات
 
 - Java 21+
-- Maven أو Gradle لاستخدام المكتبة، وMaven 3.6+ لبناء المشروع وتشغيل المثال.
+- Maven أو Gradle لاستخدام المكتبة. لبناء المشروع أو تشغيل الأمثلة استخدم الـMaven wrapper اللي في جذر المستودع (`./mvnw`، أو `mvnw.cmd` على Windows)، وهو بينزّل Maven 3.9.16 أول مرة. ولو عندك Maven 3.6+ متثبت هيشتغل برضه.
 
 ## التثبيت
 
@@ -65,6 +65,7 @@ SmartIntegrationClient client = new SmartIntegrationClient.Builder()
         .withAI(AIProvider.OPENAI, System.getenv("OPENAI_API_KEY"))
         .withAIModel("gpt-4o-mini")               // اختياري، لكن موصى به (راجع ملاحظة الموديلات تحت)
         .withAIMaxTokens(1000)                    // اختياري: أقصى عدد توكنز للرد الواحد (من 1.4.0)
+        .withAIRetries(2)                         // اختياري: إعادة الإرسال بعد حد الطلبات أو العطل أو انتهاء المهلة (من 1.4.0)
         .withSystemPrompt("أنت مساعد ذكي. أجب باختصار.")
         .withWhatsApp(WhatsAppProvider.ULTRAMSG,
                 "https://api.ultramsg.com/instanceXXXX/messages/chat",
@@ -86,6 +87,14 @@ String replyForUser = client.askAI(phoneNumber, "ابعتلي ملخص الطل�
 client.clearAIChat(phoneNumber); // "ابدأ من جديد"
 ```
 
+من 1.4.0، أخطاء الإعداد بتظهر وقت بناء الـclient مش مع أول رسالة. `build()` بترفض غياب الـAPI key لأي مزوّد غير `LOCAL`، و`withWhatsApp(...)` بترفض أي رابط مش `http` أو `https` كامل. ولو استدعيت مرسِل جاهز مباشرة برابط أو توكن غلط، بيرجع `SendResult` فاشل بدل ما يرمي استثناء.
+
+لو ما استخدمتش `withSystemPrompt(...)`، كل محادثة بتبدأ بـ`SmartIntegrationClient.Builder.DEFAULT_SYSTEM_PROMPT`: "You are a helpful assistant. Keep replies short." الإصدار 1.3.0 وما قبله كان بيبعت نفس المعنى بالعربي، فلو عايز ردود بالعربي حدّد الـprompt بنفسك زي المثال اللي فوق. والـprompt الفاضي معناه من غير system prompt.
+
+من 1.4.0، `SmartIntegrationClient` بقى `AutoCloseable`. `close()` بتستنى الطلبات اللي شغالة تخلص، وبعدين تقفل اتصالات HTTP اللي الـclient عملها، ومنها المرسِل اللي عمله الـfactory بتاعك في `withWhatsAppSender(...)`. أما الـ`ChatProvider` اللي بتمرره لـ`withAIProvider(...)` فده بتاع تطبيقك ومش بيتقفل. بعد `close()`، `askAI` ودوال الإرسال بترمي `IllegalStateException`. Spring Boot بيقفل الـclient بتاع الـstarter لما الـapplication context يتقفل.
+
+رسايل الجلسة الواحدة بتترد واحدة ورا التانية، والجلسات المختلفة بتشتغل بالتوازي. ومن 1.4.0، الـvirtual thread اللي مستني رد ما بقاش بيثبّت الـcarrier thread بتاعه.
+
 ## REST API لـPython و.NET وNode.js
 
 ### تشغيل الديمو على Windows بجافا 21 من غير Maven
@@ -100,10 +109,10 @@ client.clearAIChat(phoneNumber); // "ابدأ من جديد"
 لتجربة المحادثة من غير Ollama أو مفتاح API، شغّل الأمر التالي من جذر المشروع، ثم افتح [صفحة المحادثة المحلية](http://127.0.0.1:8083/demo). يعرض الرد التجريبي رسالتك والرسالة السابقة من نفس الجلسة. اضغط «محادثة جديدة» لبدء جلسة مستقلة.
 
 ```sh
-mvn -f rest-api/pom.xml spring-boot:run "-Dspring-boot.run.profiles=demo"
+./mvnw -f rest-api/pom.xml spring-boot:run "-Dspring-boot.run.profiles=demo"
 ```
 
-لتشغيل خدمة HTTP المستقلة نفّذ `mvn -f rest-api/pom.xml spring-boot:run` من جذر المستودع. ابعت طلب JSON إلى `/api/v1/ai/chat` ومعه `sessionId` و`message`. لإرسال واتساب، فعّل بروفايل `whatsapp` واضبط رابط المزوّد والتوكن على السيرفر، ثم ابعت `phone` و`message` إلى `/api/v1/whatsapp/messages`، أو قالب معتمد إلى `/api/v1/whatsapp/templates`. [دليل التشغيل وأمثلة باللغات الثلاث](rest-api/README.md)
+لتشغيل خدمة HTTP المستقلة نفّذ `./mvnw -f rest-api/pom.xml spring-boot:run` من جذر المستودع. ابعت طلب JSON إلى `/api/v1/ai/chat` ومعه `sessionId` و`message`. لإرسال واتساب، فعّل بروفايل `whatsapp` واضبط رابط المزوّد والتوكن على السيرفر، ثم ابعت `phone` و`message` إلى `/api/v1/whatsapp/messages`، أو قالب معتمد إلى `/api/v1/whatsapp/templates`. [دليل التشغيل وأمثلة باللغات الثلاث](rest-api/README.md)
 
 ## Spring Boot Starter
 
@@ -129,6 +138,7 @@ smart-integration:
     model: gpt-4o-mini
     system-prompt: Write a short customer notification.
     max-tokens: 1000 # من 1.4.0
+    retries: 2 # من 1.4.0
     timeout: 30s
   whatsapp:
     provider: generic
@@ -144,7 +154,7 @@ smart-integration:
 [مثال إشعارات الطلبات بـSpring Boot](examples/spring-boot-order-notifications/src/main/java/example/bootorders/OrderNotificationService.java) بيحقن العميل داخل الخدمة وبيضبط Ollama وبوابة واتساب في [application.yml](examples/spring-boot-order-notifications/src/main/resources/application.yml). الاختبار بيشغّل التطبيق مع بوابات HTTP محلية من غير حسابات عند المزوّدين.
 
 ```bash
-mvn -f examples/spring-boot-order-notifications/pom.xml verify
+./mvnw -f examples/spring-boot-order-notifications/pom.xml verify
 ```
 
 ## إضافة مزوّد من مشروعك
@@ -180,7 +190,7 @@ var localAI = new SmartIntegrationClient.Builder()
 لتشغيل المثال واختباراته من جذر المستودع:
 
 ```bash
-mvn -f examples/order-notifications/pom.xml verify
+./mvnw -f examples/order-notifications/pom.xml verify
 ```
 
 Maven بينزّل المكتبة المنشورة من Central عند أول تشغيل وبيبني المثال كمشروع مستقل. [اختبارات التطبيق](examples/order-notifications/src/test/java/example/orders/OrderNotificationsTest.java) بتجرّب صياغة إشعار الطلب وإرساله باستخدام خادم HTTP محلي، وبتختبر ردود الخدمة البطيئة من غير حسابات أو مفاتيح حقيقية.
@@ -219,6 +229,8 @@ try {
 }
 ```
 
+من 1.4.0، `withAIRetries(n)`، أو `retries` في الـstarter، بيبعت الرسالة تاني لحد `n` مرات إضافية (5 بالكتير) بعد أي فشل ينفع يتعاد. بيستنى المدة اللي المزوّد طلبها في `Retry-After` لو الرد فيه الترويسة دي، وإلا بيستنى مدة عشوائية لحد 1 ثم 2 ثم 4 ثم 8 ثواني. لو المزوّد طلب أكتر من 30 ثانية، المكتبة مش بتعيد، و`retryAfter()` في الاستثناء بترجع المدة المطلوبة. تاريخ الجلسة مش بيتغير غير لما الرد يوصل، وكل محاولة ليها المهلة كاملة. من غير الإعداد ده كل رسالة بتتبعت مرة واحدة.
+
 عند فشل طلب AI للمزوّد، سجل المكتبة بيشمل اسم المزوّد ومعرّف تتبّع مستقل، وكود HTTP إذا توفر. في واتساب، استخدم `statusCode()` في سجلات تطبيقك لأن `errorMessage()` ممكن يحتوي على تفاصيل رجّعها المزوّد.
 
 ## مزودو الواتساب (`WhatsAppProvider`)
@@ -249,7 +261,7 @@ var sent = client.sendWhatsAppTemplate("+201234567890",
 ## الاختبارات
 
 ```bash
-mvn test
+./mvnw test
 ```
 
 شغّله من جذر المستودع عشان يختبر المكتبة والـ Spring Boot starter. الاختبارات بتغطي الـ providers، بناء الـ payloads، حالات الفشل، وسلوكيات الـ concurrency الخاصة بالـ AI session history — كلها ضد سيرفر HTTP محلي وهمي (`com.sun.net.httpserver`)، من غير أي استدعاء شبكة حقيقي.
@@ -257,7 +269,7 @@ mvn test
 ## البناء
 
 ```bash
-mvn package
+./mvnw package
 ```
 
 ملف `pom.xml` في الجذر هو الأب للمكتبة في `library/` وللـ starter في `spring-boot-starter/`، والخاصية `revision` فيه بتحدد نسخة الاتنين. بين الإصدارات بتنتهي النسخة بـ `-SNAPSHOT`، فالبناء المحلي عمره ما يكتب فوق نسخة منشورة في مستودع Maven عندك. ملف JAR المكتبة بيتكتب في `library/target/`.

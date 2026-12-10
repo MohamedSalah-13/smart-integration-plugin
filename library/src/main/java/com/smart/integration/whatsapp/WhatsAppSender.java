@@ -2,7 +2,7 @@ package com.smart.integration.whatsapp;
 
 import java.net.http.HttpResponse;
 
-public interface WhatsAppSender {
+public interface WhatsAppSender extends AutoCloseable {
 
     /**
      * The outcome of one send request. {@code messageId} is the provider's ID for an accepted message,
@@ -30,6 +30,15 @@ public interface WhatsAppSender {
      */
     default SendResult sendTemplate(String apiUrl, String apiToken, String phone, WhatsAppTemplate template) {
         throw new UnsupportedOperationException(getClass().getSimpleName() + " does not support template messages");
+    }
+
+    /**
+     * Releases the sender's resources. The built-in senders close their HTTP client, waiting for sends in
+     * progress to finish. {@code SmartIntegrationClient.close()} closes the sender it created, including one
+     * made by the factory given to {@code withWhatsAppSender}. This default does nothing.
+     */
+    @Override
+    default void close() {
     }
 
     default SendResult mapResponse(HttpResponse<String> response) {

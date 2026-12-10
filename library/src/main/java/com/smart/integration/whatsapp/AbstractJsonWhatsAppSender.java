@@ -13,10 +13,9 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 
 /**
- * أساس مشترك للمزودين اللي بيبعتوا JSON عن طريق POST مع Bearer token
- * (UltraMsg مختلف عن دول لأنه form-encoded بدون Bearer، فبيفضل مستقل).
- * كل الفرق بين GenericSender/MetaCloudSender/WaSenderSender هو شكل الـ payload بس،
- * فده بيشيل التكرار اللي كان موجود في التلات كلاسات دول.
+ * The base for senders that POST a JSON payload with a Bearer token: Meta Cloud, WaSenderAPI, the generic gateway,
+ * and your own. A subclass builds the payload and may read the provider's message ID. UltraMsg sends a form with
+ * the token in it instead, so it does not extend this class.
  */
 public abstract class AbstractJsonWhatsAppSender implements WhatsAppSender {
 
@@ -53,16 +52,15 @@ public abstract class AbstractJsonWhatsAppSender implements WhatsAppSender {
 
     /** Posts a JSON payload with Bearer authentication and the configured request timeout. */
     protected final SendResult post(String apiUrl, String apiToken, ObjectNode payload) {
-        HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create(apiUrl))
-                .timeout(timeout)
-                .header("Authorization", "Bearer " + apiToken)
-                .header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(payload.toString()))
-                .build();
-
         log.debug("Sending WhatsApp message via {}", getClass().getSimpleName());
         try {
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(apiUrl))
+                    .timeout(timeout)
+                    .header("Authorization", "Bearer " + apiToken)
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(payload.toString()))
+                    .build();
             HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
             SendResult result = mapResponse(response);
             if (!result.success()) {
@@ -75,8 +73,16 @@ public abstract class AbstractJsonWhatsAppSender implements WhatsAppSender {
             // Keep the caller's interrupt, so a shutting-down executor still sees it.
             if (e instanceof InterruptedException) Thread.currentThread().interrupt();
             log.warn("WhatsApp send via {} failed: {}", getClass().getSimpleName(), e.getClass().getSimpleName());
-            return SendResult.error(e.getClass().getSimpleName() + ": " + e.getMessage());
+            // The JDK's message for a bad URL or header repeats the URL or the token, so it is not passed on.
+            String detail = e instanceof IllegalArgumentException ? "invalid API URL or token" : e.getMessage();
+            return SendResult.error(e.getClass().getSimpleName() + ": " + detail);
         }
+    }
+
+    /** Closes the HTTP client, waiting for sends in progress. A subclass that holds more resources calls this too. */
+    @Override
+    public void close() {
+        client.close();
     }
 
     /** An accepted send stays accepted when the response body is not JSON or carries no ID. */

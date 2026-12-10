@@ -40,13 +40,13 @@ jobs:
           echo "LIBRARY_VERSION=$version" >> "$GITHUB_ENV"
 
       - name: Test and install the tagged library and starter
-        run: mvn --batch-mode --no-transfer-progress install
+        run: ./mvnw --batch-mode --no-transfer-progress install
 
       - name: Verify the standalone consumer against this release
-        run: mvn --batch-mode --no-transfer-progress -f examples/order-notifications/pom.xml "-Dsmart-integration.version=$LIBRARY_VERSION" verify
+        run: ./mvnw --batch-mode --no-transfer-progress -f examples/order-notifications/pom.xml "-Dsmart-integration.version=$LIBRARY_VERSION" verify
 
       - name: Verify the Spring Boot example before publishing
-        run: mvn --batch-mode --no-transfer-progress -f examples/spring-boot-order-notifications/pom.xml "-Dsmart-integration.version=$LIBRARY_VERSION" verify
+        run: ./mvnw --batch-mode --no-transfer-progress -f examples/spring-boot-order-notifications/pom.xml "-Dsmart-integration.version=$LIBRARY_VERSION" verify
 
       # The parent, library, and starter are published together as one Central deployment.
       - name: Sign and publish the parent, library, and starter to Maven Central
@@ -60,12 +60,12 @@ jobs:
             "https://repo.maven.apache.org/maven2/io/github/mohamedsalah-13/smart-integration-plugin/$LIBRARY_VERSION/smart-integration-plugin-$LIBRARY_VERSION.jar")
           case "$status" in
             200) echo "Version $LIBRARY_VERSION is already available on Central" ;;
-            404) mvn --batch-mode --no-transfer-progress -Pcentral-release -DskipTests deploy ;;
+            404) ./mvnw --batch-mode --no-transfer-progress -Pcentral-release -DskipTests deploy ;;
             *) echo "::error::Could not check Maven Central for version $LIBRARY_VERSION (HTTP $status)"; exit 1 ;;
           esac
 
       - name: Verify the published starter from a fresh Maven repository
         run: |
           repo="$(mktemp -d)"
-          mvn --batch-mode --no-transfer-progress "-Dmaven.repo.local=$repo" \
+          ./mvnw --batch-mode --no-transfer-progress "-Dmaven.repo.local=$repo" \
             -f examples/spring-boot-order-notifications/pom.xml "-Dsmart-integration.version=$LIBRARY_VERSION" clean verify

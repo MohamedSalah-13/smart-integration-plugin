@@ -1,0 +1,24 @@
+# Weekly dependency update pull requests. Minor and patch updates arrive grouped, one pull request per
+# directory; major updates arrive one at a time because they may need code changes.
+version: 2
+updates:
+  - package-ecosystem: maven
+    directories:
+      - "/"
+      - "/rest-api"
+      - "/examples/order-notifications"
+      - "/examples/spring-boot-order-notifications"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]

@@ -13,12 +13,12 @@ Smart Integration Plugin is a Java library for chat and WhatsApp messaging. Conf
 - **AI chat** supports OpenAI, Google Gemini, Anthropic Claude, Groq, and local models served by Ollama.
 - **WhatsApp messaging** supports UltraMsg, Meta Cloud API, WaSenderAPI, and gateways that accept JSON with Bearer authentication.
 
-The library is built with Java 21 and Maven.
+The library is built with Java 21 and Maven. [CHANGELOG.md](CHANGELOG.md) lists what changed in each release.
 
 ## Requirements
 
 - Java 21+
-- Maven or Gradle to consume the library. Building the library and running the example require Maven 3.6+.
+- Maven or Gradle to consume the library. To build it or run the examples, use the Maven wrapper in the repository root (`./mvnw`, or `mvnw.cmd` on Windows), which downloads Maven 3.9.16 on first use. An installed Maven 3.6+ also works.
 
 ## Installation
 
@@ -65,6 +65,7 @@ SmartIntegrationClient client = new SmartIntegrationClient.Builder()
         .withAI(AIProvider.OPENAI, System.getenv("OPENAI_API_KEY"))
         .withAIModel("gpt-4o-mini") // Optional model override
         .withAIMaxTokens(1000) // Optional limit on tokens per reply (1.4.0 and later)
+        .withAIRetries(2) // Optional: send again after a rate limit, outage, or timeout (1.4.0 and later)
         .withSystemPrompt("You are a helpful assistant. Keep replies short.")
         .withWhatsApp(WhatsAppProvider.ULTRAMSG,
                 "https://api.ultramsg.com/instanceXXXX/messages/chat",
@@ -86,6 +87,14 @@ String replyForUser = client.askAI(phoneNumber, "Summarize my last order.");
 client.clearAIChat(phoneNumber); // Start a fresh conversation for this user.
 ```
 
+From 1.4.0, configuration mistakes fail when you build the client, not on the first message. `build()` rejects a missing API key for any provider except `LOCAL`, and `withWhatsApp(...)` rejects a URL that is not an absolute `http` or `https` URL. A built-in sender you call directly reports a bad URL or token as a failed `SendResult` instead of throwing.
+
+Without `withSystemPrompt(...)`, each conversation starts with `SmartIntegrationClient.Builder.DEFAULT_SYSTEM_PROMPT`: "You are a helpful assistant. Keep replies short." Version 1.3.0 and earlier sent an Arabic prompt with the same meaning. A blank prompt sends none.
+
+From 1.4.0, `SmartIntegrationClient` is `AutoCloseable`. `close()` waits for requests in progress, then closes the HTTP clients the client created, including the sender your `withWhatsAppSender(...)` factory made. A `ChatProvider` you pass to `withAIProvider(...)` belongs to your application and stays open. After `close()`, `askAI` and the send methods throw `IllegalStateException`. Spring Boot closes the starter's client when the application context closes.
+
+Messages in one session are answered one at a time, and different sessions run in parallel. From 1.4.0, a virtual thread waiting for a reply no longer pins its carrier thread.
+
 ## REST API for Python, .NET, and Node.js
 
 ### Run the Windows demo with Java 21 (no Maven required)
@@ -100,10 +109,10 @@ client.clearAIChat(phoneNumber); // Start a fresh conversation for this user.
 Run the command below and open [the Arabic chat page](http://127.0.0.1:8083/demo) to try chat without Ollama or an API key. It echoes the current and previous messages from the same session.
 
 ```sh
-mvn -f rest-api/pom.xml spring-boot:run "-Dspring-boot.run.profiles=demo"
+./mvnw -f rest-api/pom.xml spring-boot:run "-Dspring-boot.run.profiles=demo"
 ```
 
-Run the standalone HTTP service to call AI chat and send WhatsApp messages from another language. Start it with `mvn -f rest-api/pom.xml spring-boot:run`, then POST JSON to `/api/v1/ai/chat`, `/api/v1/whatsapp/messages`, or `/api/v1/whatsapp/templates`. The WhatsApp route requires the messaging profile and provider credentials. [Setup and client examples](rest-api/README.md)
+Run the standalone HTTP service to call AI chat and send WhatsApp messages from another language. Start it with `./mvnw -f rest-api/pom.xml spring-boot:run`, then POST JSON to `/api/v1/ai/chat`, `/api/v1/whatsapp/messages`, or `/api/v1/whatsapp/templates`. The WhatsApp route requires the messaging profile and provider credentials. [Setup and client examples](rest-api/README.md)
 
 ## Spring Boot Starter
 
@@ -129,6 +138,7 @@ smart-integration:
     model: gpt-4o-mini
     system-prompt: Write a short customer notification.
     max-tokens: 1000 # 1.4.0 and later
+    retries: 2 # 1.4.0 and later
     timeout: 30s
   whatsapp:
     provider: generic
@@ -144,7 +154,7 @@ Omit either section if your application only uses one service. AI accepts an opt
 The [Spring Boot order notifications example](examples/spring-boot-order-notifications/src/main/java/example/bootorders/OrderNotificationService.java) injects the client in a service and configures Ollama and a WhatsApp gateway in [application.yml](examples/spring-boot-order-notifications/src/main/resources/application.yml). Its test starts the application and uses local HTTP endpoints, so it runs without provider accounts.
 
 ```bash
-mvn -f examples/spring-boot-order-notifications/pom.xml verify
+./mvnw -f examples/spring-boot-order-notifications/pom.xml verify
 ```
 
 ## Add your own provider
@@ -180,7 +190,7 @@ Timeouts apply to individual HTTP requests. AI requests default to 60 seconds, o
 Run the standalone example and its tests from the repository root.
 
 ```bash
-mvn -f examples/order-notifications/pom.xml verify
+./mvnw -f examples/order-notifications/pom.xml verify
 ```
 
 Maven downloads the published library from Central on the first run. The [consumer tests](examples/order-notifications/src/test/java/example/orders/OrderNotificationsTest.java) exercise the notification flow and slow responses against a local HTTP server using test credentials.
@@ -219,6 +229,8 @@ try {
 }
 ```
 
+From 1.4.0, `withAIRetries(n)`, or `retries` in the starter, sends a message up to `n` more times (at most 5) after a retryable failure. It waits for the provider's `Retry-After` when the error response has one, and otherwise a random wait of up to 1, 2, 4 and then 8 seconds. If the provider asks for more than 30 seconds, the library does not retry, and `retryAfter()` on the exception returns the requested wait. The session's history changes only when a reply arrives, and each attempt gets the full timeout. Without this setting, each message is sent once.
+
 For built-in AI request failures, library logs include the provider, an independent request ID, and the HTTP status when available. For WhatsApp, log `statusCode()` in your application. The provider may include sensitive details in `errorMessage()`.
 
 ## WhatsApp providers (`WhatsAppProvider`)
@@ -249,7 +261,7 @@ Pass the template name and language exactly as registered. The values fill the b
 ## Tests
 
 ```bash
-mvn test
+./mvnw test
 ```
 
 Run it from the repository root to test the library and the Spring Boot starter. The tests cover provider payloads, failures, and concurrent access to chat history. They use a local mock HTTP server (`com.sun.net.httpserver`) and run without live provider accounts.
@@ -257,7 +269,7 @@ Run it from the repository root to test the library and the Spring Boot starter.
 ## Build
 
 ```bash
-mvn package
+./mvnw package
 ```
 
 The root `pom.xml` is the parent of the library in `library/` and the starter in `spring-boot-starter/`, and its `revision` property sets the version of both. Between releases it ends in `-SNAPSHOT`, so a local build never replaces a published version in your Maven repository. The library JAR is written to `library/target/`.

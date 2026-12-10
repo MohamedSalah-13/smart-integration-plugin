@@ -14,9 +14,8 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 
 /**
- * UltraMsg بيستخدم form-encoded body بدون Authorization header (التوكن بيتبعت
- * كـ form field)، فمختلف كفاية عن باقي الـ senders إنه يفضل مستقل بدل الوراثة
- * من AbstractJsonWhatsAppSender.
+ * Sends through UltraMsg, which takes a form-encoded body with the token as a form field and no Authorization
+ * header. That is why it does not extend {@link AbstractJsonWhatsAppSender}.
  */
 public class UltraMsgSender implements WhatsAppSender {
 
@@ -35,21 +34,26 @@ public class UltraMsgSender implements WhatsAppSender {
         this.timeout = timeout;
     }
 
+    /** Closes the HTTP client, waiting for sends in progress. */
+    @Override
+    public void close() {
+        client.close();
+    }
+
     @Override
     public SendResult send(String apiUrl, String apiToken, String phone, String message) {
         String form = "token=" + URLEncoder.encode(apiToken, StandardCharsets.UTF_8)
                 + "&to=" + URLEncoder.encode(phone, StandardCharsets.UTF_8)
                 + "&body=" + URLEncoder.encode(message, StandardCharsets.UTF_8);
 
-        HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create(apiUrl))
-                .timeout(timeout)
-                .header("Content-Type", "application/x-www-form-urlencoded")
-                .POST(HttpRequest.BodyPublishers.ofString(form))
-                .build();
-
         log.debug("Sending WhatsApp message via UltraMsg");
         try {
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(apiUrl))
+                    .timeout(timeout)
+                    .header("Content-Type", "application/x-www-form-urlencoded")
+                    .POST(HttpRequest.BodyPublishers.ofString(form))
+                    .build();
             HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
             int code = response.statusCode();
             String body = response.body() == null ? "" : response.body();
@@ -75,7 +79,9 @@ public class UltraMsgSender implements WhatsAppSender {
             // Keep the caller's interrupt, so a shutting-down executor still sees it.
             if (e instanceof InterruptedException) Thread.currentThread().interrupt();
             log.warn("UltraMsg send failed: {}", e.getClass().getSimpleName());
-            return SendResult.error(e.getClass().getSimpleName() + ": " + e.getMessage());
+            // The JDK's message for a bad URL repeats it, and UltraMsg URLs carry the instance ID.
+            String detail = e instanceof IllegalArgumentException ? "invalid API URL" : e.getMessage();
+            return SendResult.error(e.getClass().getSimpleName() + ": " + detail);
         }
     }
 }
