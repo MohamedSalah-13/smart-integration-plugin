@@ -22,23 +22,20 @@ jobs:
           cache: "maven"
 
       - name: Test and install the library and starter
-        run: mvn --batch-mode --no-transfer-progress install
+        run: ./mvnw --batch-mode --no-transfer-progress install
 
       - name: Read the version of this build
         run: echo "LIBRARY_VERSION=$(python3 -c "import xml.etree.ElementTree as ET; print(ET.parse('pom.xml').findtext('{*}properties/{*}revision'))")" >> "$GITHUB_ENV"
 
       - name: Verify standalone Java consumer against this build
-        working-directory: examples/order-notifications
-        run: mvn --batch-mode --no-transfer-progress "-Dsmart-integration.version=$LIBRARY_VERSION" verify
+        run: ./mvnw --batch-mode --no-transfer-progress -f examples/order-notifications/pom.xml "-Dsmart-integration.version=$LIBRARY_VERSION" verify
 
       - name: Verify the Spring Boot example against this build
-        working-directory: examples/spring-boot-order-notifications
-        run: mvn --batch-mode --no-transfer-progress "-Dsmart-integration.version=$LIBRARY_VERSION" verify
+        run: ./mvnw --batch-mode --no-transfer-progress -f examples/spring-boot-order-notifications/pom.xml "-Dsmart-integration.version=$LIBRARY_VERSION" verify
 
       # The REST API builds against the starter version it pins, as published on Maven Central.
       - name: Verify standalone REST API
-        working-directory: rest-api
-        run: mvn --batch-mode --no-transfer-progress verify
+        run: ./mvnw --batch-mode --no-transfer-progress -f rest-api/pom.xml verify
 
       - name: Upload test reports
         if: always()

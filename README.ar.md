@@ -18,7 +18,7 @@
 ## المتطلبات
 
 - Java 21+
-- Maven أو Gradle لاستخدام المكتبة، وMaven 3.6+ لبناء المشروع وتشغيل المثال.
+- Maven أو Gradle لاستخدام المكتبة. لبناء المشروع أو تشغيل الأمثلة استخدم الـMaven wrapper اللي في جذر المستودع (`./mvnw`، أو `mvnw.cmd` على Windows)، وهو بينزّل Maven 3.9.16 أول مرة. ولو عندك Maven 3.6+ متثبت هيشتغل برضه.
 
 ## التثبيت
 
@@ -109,10 +109,10 @@ client.clearAIChat(phoneNumber); // "ابدأ من جديد"
 لتجربة المحادثة من غير Ollama أو مفتاح API، شغّل الأمر التالي من جذر المشروع، ثم افتح [صفحة المحادثة المحلية](http://127.0.0.1:8083/demo). يعرض الرد التجريبي رسالتك والرسالة السابقة من نفس الجلسة. اضغط «محادثة جديدة» لبدء جلسة مستقلة.
 
 ```sh
-mvn -f rest-api/pom.xml spring-boot:run "-Dspring-boot.run.profiles=demo"
+./mvnw -f rest-api/pom.xml spring-boot:run "-Dspring-boot.run.profiles=demo"
 ```
 
-لتشغيل خدمة HTTP المستقلة نفّذ `mvn -f rest-api/pom.xml spring-boot:run` من جذر المستودع. ابعت طلب JSON إلى `/api/v1/ai/chat` ومعه `sessionId` و`message`. لإرسال واتساب، فعّل بروفايل `whatsapp` واضبط رابط المزوّد والتوكن على السيرفر، ثم ابعت `phone` و`message` إلى `/api/v1/whatsapp/messages`، أو قالب معتمد إلى `/api/v1/whatsapp/templates`. [دليل التشغيل وأمثلة باللغات الثلاث](rest-api/README.md)
+لتشغيل خدمة HTTP المستقلة نفّذ `./mvnw -f rest-api/pom.xml spring-boot:run` من جذر المستودع. ابعت طلب JSON إلى `/api/v1/ai/chat` ومعه `sessionId` و`message`. لإرسال واتساب، فعّل بروفايل `whatsapp` واضبط رابط المزوّد والتوكن على السيرفر، ثم ابعت `phone` و`message` إلى `/api/v1/whatsapp/messages`، أو قالب معتمد إلى `/api/v1/whatsapp/templates`. [دليل التشغيل وأمثلة باللغات الثلاث](rest-api/README.md)
 
 ## Spring Boot Starter
 
@@ -154,7 +154,7 @@ smart-integration:
 [مثال إشعارات الطلبات بـSpring Boot](examples/spring-boot-order-notifications/src/main/java/example/bootorders/OrderNotificationService.java) بيحقن العميل داخل الخدمة وبيضبط Ollama وبوابة واتساب في [application.yml](examples/spring-boot-order-notifications/src/main/resources/application.yml). الاختبار بيشغّل التطبيق مع بوابات HTTP محلية من غير حسابات عند المزوّدين.
 
 ```bash
-mvn -f examples/spring-boot-order-notifications/pom.xml verify
+./mvnw -f examples/spring-boot-order-notifications/pom.xml verify
 ```
 
 ## إضافة مزوّد من مشروعك
@@ -190,7 +190,7 @@ var localAI = new SmartIntegrationClient.Builder()
 لتشغيل المثال واختباراته من جذر المستودع:
 
 ```bash
-mvn -f examples/order-notifications/pom.xml verify
+./mvnw -f examples/order-notifications/pom.xml verify
 ```
 
 Maven بينزّل المكتبة المنشورة من Central عند أول تشغيل وبيبني المثال كمشروع مستقل. [اختبارات التطبيق](examples/order-notifications/src/test/java/example/orders/OrderNotificationsTest.java) بتجرّب صياغة إشعار الطلب وإرساله باستخدام خادم HTTP محلي، وبتختبر ردود الخدمة البطيئة من غير حسابات أو مفاتيح حقيقية.
@@ -261,7 +261,7 @@ var sent = client.sendWhatsAppTemplate("+201234567890",
 ## الاختبارات
 
 ```bash
-mvn test
+./mvnw test
 ```
 
 شغّله من جذر المستودع عشان يختبر المكتبة والـ Spring Boot starter. الاختبارات بتغطي الـ providers، بناء الـ payloads، حالات الفشل، وسلوكيات الـ concurrency الخاصة بالـ AI session history — كلها ضد سيرفر HTTP محلي وهمي (`com.sun.net.httpserver`)، من غير أي استدعاء شبكة حقيقي.
@@ -269,7 +269,7 @@ mvn test
 ## البناء
 
 ```bash
-mvn package
+./mvnw package
 ```
 
 ملف `pom.xml` في الجذر هو الأب للمكتبة في `library/` وللـ starter في `spring-boot-starter/`، والخاصية `revision` فيه بتحدد نسخة الاتنين. بين الإصدارات بتنتهي النسخة بـ `-SNAPSHOT`، فالبناء المحلي عمره ما يكتب فوق نسخة منشورة في مستودع Maven عندك. ملف JAR المكتبة بيتكتب في `library/target/`.
