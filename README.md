@@ -18,7 +18,7 @@ The library is built with Java 21 and Maven.
 ## Requirements
 
 - Java 21+
-- Maven or Gradle to consume the library. Building the library and running the example require Maven 3.6+.
+- Maven or Gradle to consume the library. To build it or run the examples, use the Maven wrapper in the repository root (`./mvnw`, or `mvnw.cmd` on Windows), which downloads Maven 3.9.16 on first use. An installed Maven 3.6+ also works.
 
 ## Installation
 
@@ -109,10 +109,10 @@ Messages in one session are answered one at a time, and different sessions run i
 Run the command below and open [the Arabic chat page](http://127.0.0.1:8083/demo) to try chat without Ollama or an API key. It echoes the current and previous messages from the same session.
 
 ```sh
-mvn -f rest-api/pom.xml spring-boot:run "-Dspring-boot.run.profiles=demo"
+./mvnw -f rest-api/pom.xml spring-boot:run "-Dspring-boot.run.profiles=demo"
 ```
 
-Run the standalone HTTP service to call AI chat and send WhatsApp messages from another language. Start it with `mvn -f rest-api/pom.xml spring-boot:run`, then POST JSON to `/api/v1/ai/chat`, `/api/v1/whatsapp/messages`, or `/api/v1/whatsapp/templates`. The WhatsApp route requires the messaging profile and provider credentials. [Setup and client examples](rest-api/README.md)
+Run the standalone HTTP service to call AI chat and send WhatsApp messages from another language. Start it with `./mvnw -f rest-api/pom.xml spring-boot:run`, then POST JSON to `/api/v1/ai/chat`, `/api/v1/whatsapp/messages`, or `/api/v1/whatsapp/templates`. The WhatsApp route requires the messaging profile and provider credentials. [Setup and client examples](rest-api/README.md)
 
 ## Spring Boot Starter
 
@@ -154,7 +154,7 @@ Omit either section if your application only uses one service. AI accepts an opt
 The [Spring Boot order notifications example](examples/spring-boot-order-notifications/src/main/java/example/bootorders/OrderNotificationService.java) injects the client in a service and configures Ollama and a WhatsApp gateway in [application.yml](examples/spring-boot-order-notifications/src/main/resources/application.yml). Its test starts the application and uses local HTTP endpoints, so it runs without provider accounts.
 
 ```bash
-mvn -f examples/spring-boot-order-notifications/pom.xml verify
+./mvnw -f examples/spring-boot-order-notifications/pom.xml verify
 ```
 
 ## Add your own provider
@@ -190,7 +190,7 @@ Timeouts apply to individual HTTP requests. AI requests default to 60 seconds, o
 Run the standalone example and its tests from the repository root.
 
 ```bash
-mvn -f examples/order-notifications/pom.xml verify
+./mvnw -f examples/order-notifications/pom.xml verify
 ```
 
 Maven downloads the published library from Central on the first run. The [consumer tests](examples/order-notifications/src/test/java/example/orders/OrderNotificationsTest.java) exercise the notification flow and slow responses against a local HTTP server using test credentials.
@@ -261,7 +261,7 @@ Pass the template name and language exactly as registered. The values fill the b
 ## Tests
 
 ```bash
-mvn test
+./mvnw test
 ```
 
 Run it from the repository root to test the library and the Spring Boot starter. The tests cover provider payloads, failures, and concurrent access to chat history. They use a local mock HTTP server (`com.sun.net.httpserver`) and run without live provider accounts.
@@ -269,7 +269,7 @@ Run it from the repository root to test the library and the Spring Boot starter.
 ## Build
 
 ```bash
-mvn package
+./mvnw package
 ```
 
 The root `pom.xml` is the parent of the library in `library/` and the starter in `spring-boot-starter/`, and its `revision` property sets the version of both. Between releases it ends in `-SNAPSHOT`, so a local build never replaces a published version in your Maven repository. The library JAR is written to `library/target/`.
