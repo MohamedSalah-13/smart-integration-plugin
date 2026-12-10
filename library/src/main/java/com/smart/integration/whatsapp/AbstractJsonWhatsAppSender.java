@@ -72,6 +72,8 @@ public abstract class AbstractJsonWhatsAppSender implements WhatsAppSender {
             }
             return result;
         } catch (Exception e) {
+            // Keep the caller's interrupt, so a shutting-down executor still sees it.
+            if (e instanceof InterruptedException) Thread.currentThread().interrupt();
             log.warn("WhatsApp send via {} failed: {}", getClass().getSimpleName(), e.getClass().getSimpleName());
             return SendResult.error(e.getClass().getSimpleName() + ": " + e.getMessage());
         }
