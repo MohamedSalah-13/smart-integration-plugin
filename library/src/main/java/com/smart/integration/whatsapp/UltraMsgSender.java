@@ -41,15 +41,14 @@ public class UltraMsgSender implements WhatsAppSender {
                 + "&to=" + URLEncoder.encode(phone, StandardCharsets.UTF_8)
                 + "&body=" + URLEncoder.encode(message, StandardCharsets.UTF_8);
 
-        HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create(apiUrl))
-                .timeout(timeout)
-                .header("Content-Type", "application/x-www-form-urlencoded")
-                .POST(HttpRequest.BodyPublishers.ofString(form))
-                .build();
-
         log.debug("Sending WhatsApp message via UltraMsg");
         try {
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(apiUrl))
+                    .timeout(timeout)
+                    .header("Content-Type", "application/x-www-form-urlencoded")
+                    .POST(HttpRequest.BodyPublishers.ofString(form))
+                    .build();
             HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
             int code = response.statusCode();
             String body = response.body() == null ? "" : response.body();
@@ -75,7 +74,9 @@ public class UltraMsgSender implements WhatsAppSender {
             // Keep the caller's interrupt, so a shutting-down executor still sees it.
             if (e instanceof InterruptedException) Thread.currentThread().interrupt();
             log.warn("UltraMsg send failed: {}", e.getClass().getSimpleName());
-            return SendResult.error(e.getClass().getSimpleName() + ": " + e.getMessage());
+            // The JDK's message for a bad URL repeats it, and UltraMsg URLs carry the instance ID.
+            String detail = e instanceof IllegalArgumentException ? "invalid API URL" : e.getMessage();
+            return SendResult.error(e.getClass().getSimpleName() + ": " + detail);
         }
     }
 }
