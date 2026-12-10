@@ -72,6 +72,8 @@ public class UltraMsgSender implements WhatsAppSender {
             log.warn("UltraMsg send failed with HTTP {}", code);
             return SendResult.fail(code, "HTTP " + code + " → " + body);
         } catch (Exception e) {
+            // Keep the caller's interrupt, so a shutting-down executor still sees it.
+            if (e instanceof InterruptedException) Thread.currentThread().interrupt();
             log.warn("UltraMsg send failed: {}", e.getClass().getSimpleName());
             return SendResult.error(e.getClass().getSimpleName() + ": " + e.getMessage());
         }
