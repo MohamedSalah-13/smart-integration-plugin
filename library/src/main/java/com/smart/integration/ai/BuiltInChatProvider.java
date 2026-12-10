@@ -33,6 +33,11 @@ final class BuiltInChatProvider implements ChatProvider {
         this.maxTokens = maxTokens;
     }
 
+    /** Closes the HTTP client, waiting for requests in progress to finish. */
+    void close() {
+        httpClient.close();
+    }
+
     @Override
     public String reply(ChatRequest chat) throws Exception {
         return switch (provider) {

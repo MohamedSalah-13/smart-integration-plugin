@@ -80,6 +80,12 @@ public abstract class AbstractJsonWhatsAppSender implements WhatsAppSender {
         }
     }
 
+    /** Closes the HTTP client, waiting for sends in progress. A subclass that holds more resources calls this too. */
+    @Override
+    public void close() {
+        client.close();
+    }
+
     /** An accepted send stays accepted when the response body is not JSON or carries no ID. */
     private String messageIdFrom(String responseBody) {
         try {

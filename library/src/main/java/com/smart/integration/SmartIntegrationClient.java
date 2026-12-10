@@ -13,15 +13,17 @@ import java.net.URI;
 import java.net.http.HttpRequest;
 import java.time.Duration;
 import java.util.Objects;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 
-public class SmartIntegrationClient {
+public class SmartIntegrationClient implements AutoCloseable {
 
     private final String waApiUrl;
     private final String waApiToken;
     private final WhatsAppSender waSender;
 
     private final AIService aiService;
+    private final AtomicBoolean closed = new AtomicBoolean();
 
     private SmartIntegrationClient(Builder builder) {
         this.waApiUrl = builder.waApiUrl;
@@ -34,6 +36,7 @@ public class SmartIntegrationClient {
     // واجهة الواتساب
     // ==========================================
     public WhatsAppSender.SendResult sendWhatsAppMessage(String phone, String message) {
+        requireOpen();
         if (waSender == null) {
             throw new IllegalStateException("WhatsApp service is not configured properly.");
         }
@@ -47,6 +50,7 @@ public class SmartIntegrationClient {
      * @throws UnsupportedOperationException when the configured provider has no template messages
      */
     public WhatsAppSender.SendResult sendWhatsAppTemplate(String phone, WhatsAppTemplate template) {
+        requireOpen();
         if (waSender == null) {
             throw new IllegalStateException("WhatsApp service is not configured properly.");
         }
@@ -85,7 +89,29 @@ public class SmartIntegrationClient {
         }
     }
 
+    /**
+     * Closes the HTTP clients this client created: the built-in AI provider's and the WhatsApp sender's, including
+     * a sender made by the factory given to {@link Builder#withWhatsAppSender}. Waits for requests in progress to
+     * finish. A custom {@link ChatProvider} belongs to the application and stays open. After this, {@code askAI}
+     * and the send methods throw {@link IllegalStateException}. Closing again does nothing. Spring Boot closes the
+     * starter's client when the application context closes.
+     */
+    @Override
+    public void close() {
+        if (!closed.compareAndSet(false, true)) return;
+        try {
+            if (aiService != null) aiService.close();
+        } finally {
+            if (waSender != null) waSender.close();
+        }
+    }
+
+    private void requireOpen() {
+        if (closed.get()) throw new IllegalStateException("SmartIntegrationClient is closed");
+    }
+
     private void requireAiConfigured() {
+        requireOpen();
         if (aiService == null) {
             throw new IllegalStateException("AI service is not configured.");
         }

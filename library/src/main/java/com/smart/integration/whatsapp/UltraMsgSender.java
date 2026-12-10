@@ -35,6 +35,12 @@ public class UltraMsgSender implements WhatsAppSender {
         this.timeout = timeout;
     }
 
+    /** Closes the HTTP client, waiting for sends in progress. */
+    @Override
+    public void close() {
+        client.close();
+    }
+
     @Override
     public SendResult send(String apiUrl, String apiToken, String phone, String message) {
         String form = "token=" + URLEncoder.encode(apiToken, StandardCharsets.UTF_8)
