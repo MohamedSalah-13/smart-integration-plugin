@@ -65,6 +65,7 @@ SmartIntegrationClient client = new SmartIntegrationClient.Builder()
         .withAI(AIProvider.OPENAI, System.getenv("OPENAI_API_KEY"))
         .withAIModel("gpt-4o-mini") // Optional model override
         .withAIMaxTokens(1000) // Optional limit on tokens per reply (1.4.0 and later)
+        .withAIRetries(2) // Optional: send again after a rate limit, outage, or timeout (1.4.0 and later)
         .withSystemPrompt("You are a helpful assistant. Keep replies short.")
         .withWhatsApp(WhatsAppProvider.ULTRAMSG,
                 "https://api.ultramsg.com/instanceXXXX/messages/chat",
@@ -137,6 +138,7 @@ smart-integration:
     model: gpt-4o-mini
     system-prompt: Write a short customer notification.
     max-tokens: 1000 # 1.4.0 and later
+    retries: 2 # 1.4.0 and later
     timeout: 30s
   whatsapp:
     provider: generic
@@ -226,6 +228,8 @@ try {
     }
 }
 ```
+
+From 1.4.0, `withAIRetries(n)`, or `retries` in the starter, sends a message up to `n` more times (at most 5) after a retryable failure. It waits for the provider's `Retry-After` when the error response has one, and otherwise a random wait of up to 1, 2, 4 and then 8 seconds. If the provider asks for more than 30 seconds, the library does not retry, and `retryAfter()` on the exception returns the requested wait. The session's history changes only when a reply arrives, and each attempt gets the full timeout. Without this setting, each message is sent once.
 
 For built-in AI request failures, library logs include the provider, an independent request ID, and the HTTP status when available. For WhatsApp, log `statusCode()` in your application. The provider may include sensitive details in `errorMessage()`.
 

@@ -65,6 +65,7 @@ SmartIntegrationClient client = new SmartIntegrationClient.Builder()
         .withAI(AIProvider.OPENAI, System.getenv("OPENAI_API_KEY"))
         .withAIModel("gpt-4o-mini")               // اختياري، لكن موصى به (راجع ملاحظة الموديلات تحت)
         .withAIMaxTokens(1000)                    // اختياري: أقصى عدد توكنز للرد الواحد (من 1.4.0)
+        .withAIRetries(2)                         // اختياري: إعادة الإرسال بعد حد الطلبات أو العطل أو انتهاء المهلة (من 1.4.0)
         .withSystemPrompt("أنت مساعد ذكي. أجب باختصار.")
         .withWhatsApp(WhatsAppProvider.ULTRAMSG,
                 "https://api.ultramsg.com/instanceXXXX/messages/chat",
@@ -137,6 +138,7 @@ smart-integration:
     model: gpt-4o-mini
     system-prompt: Write a short customer notification.
     max-tokens: 1000 # من 1.4.0
+    retries: 2 # من 1.4.0
     timeout: 30s
   whatsapp:
     provider: generic
@@ -226,6 +228,8 @@ try {
     }
 }
 ```
+
+من 1.4.0، `withAIRetries(n)`، أو `retries` في الـstarter، بيبعت الرسالة تاني لحد `n` مرات إضافية (5 بالكتير) بعد أي فشل ينفع يتعاد. بيستنى المدة اللي المزوّد طلبها في `Retry-After` لو الرد فيه الترويسة دي، وإلا بيستنى مدة عشوائية لحد 1 ثم 2 ثم 4 ثم 8 ثواني. لو المزوّد طلب أكتر من 30 ثانية، المكتبة مش بتعيد، و`retryAfter()` في الاستثناء بترجع المدة المطلوبة. تاريخ الجلسة مش بيتغير غير لما الرد يوصل، وكل محاولة ليها المهلة كاملة. من غير الإعداد ده كل رسالة بتتبعت مرة واحدة.
 
 عند فشل طلب AI للمزوّد، سجل المكتبة بيشمل اسم المزوّد ومعرّف تتبّع مستقل، وكود HTTP إذا توفر. في واتساب، استخدم `statusCode()` في سجلات تطبيقك لأن `errorMessage()` ممكن يحتوي على تفاصيل رجّعها المزوّد.
 

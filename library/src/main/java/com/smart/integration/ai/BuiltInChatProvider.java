@@ -8,6 +8,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.net.http.HttpClient;
+import java.net.http.HttpHeaders;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
@@ -31,6 +32,26 @@ final class BuiltInChatProvider implements ChatProvider {
         this.provider = provider;
         this.apiKey = apiKey;
         this.maxTokens = maxTokens;
+    }
+
+    /**
+     * Reads the wait an error response asked for. OpenAI sends {@code retry-after-ms}; the standard header is in
+     * seconds. A date, a negative or a malformed value gives null.
+     */
+    static Duration retryAfter(HttpHeaders headers) {
+        try {
+            var millis = headers.firstValue("retry-after-ms");
+            if (millis.isPresent()) return nonNegative(Duration.ofMillis(Math.round(Double.parseDouble(millis.get().strip()))));
+            var seconds = headers.firstValue("retry-after");
+            if (seconds.isPresent()) return nonNegative(Duration.ofSeconds(Long.parseLong(seconds.get().strip())));
+        } catch (NumberFormatException | ArithmeticException notAWait) {
+            // Retry-After may also be an HTTP date. Callers then fall back to their own backoff.
+        }
+        return null;
+    }
+
+    private static Duration nonNegative(Duration wait) {
+        return wait.isNegative() ? null : wait;
     }
 
     /** Closes the HTTP client, waiting for requests in progress to finish. */
@@ -59,7 +80,7 @@ final class BuiltInChatProvider implements ChatProvider {
             UUID requestId = UUID.randomUUID();
             log.warn("AI request to {} returned HTTP {} (requestId={})", provider, response.statusCode(), requestId);
             throw new AIServiceException(provider + " returned HTTP " + response.statusCode() + " (requestId=" + requestId + ")",
-                    response.statusCode());
+                    response.statusCode(), retryAfter(response.headers()));
         }
         JsonObject json = null;
         String text = null;

@@ -2,6 +2,7 @@ package com.smart.integration.boot;
 
 import com.smart.integration.SmartIntegrationClient;
 import com.smart.integration.ai.AIProvider;
+import com.smart.integration.ai.AIService;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -34,6 +35,10 @@ public class SmartIntegrationAutoConfiguration {
             if (ai.maxTokens() != null) {
                 require(ai.maxTokens() > 0, "ai.max-tokens");
                 builder.withAIMaxTokens(ai.maxTokens());
+            }
+            if (ai.retries() != null) {
+                require(ai.retries() >= 0 && ai.retries() <= AIService.MAX_RETRIES, "ai.retries");
+                builder.withAIRetries(ai.retries());
             }
             if (ai.systemPrompt() != null) builder.withSystemPrompt(ai.systemPrompt());
         }
