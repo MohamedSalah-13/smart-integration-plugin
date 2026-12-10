@@ -95,6 +95,9 @@ public class SmartIntegrationClient {
     // نمط البناء (Builder)
     // ==========================================
     public static class Builder {
+        /** Sent before each conversation unless {@link #withSystemPrompt(String)} replaces it. */
+        public static final String DEFAULT_SYSTEM_PROMPT = "You are a helpful assistant. Keep replies short.";
+
         private String waApiUrl;
         private String waApiToken;
         private WhatsAppProvider waProvider;
@@ -108,7 +111,7 @@ public class SmartIntegrationClient {
         private String aiApiKey;
         private String aiModel;
         private Integer aiMaxTokens;
-        private String aiSystemPrompt = "أنت مساعد ذكي. أجب باختصار."; // قيمة افتراضية
+        private String aiSystemPrompt = DEFAULT_SYSTEM_PROMPT;
 
         public Builder withWhatsApp(WhatsAppProvider provider, String apiUrl, String apiToken) {
             if (provider != null && (apiUrl == null || apiUrl.isBlank() || apiToken == null || apiToken.isBlank())) {
@@ -229,6 +232,13 @@ public class SmartIntegrationClient {
             return this;
         }
 
+        /**
+         * Sets the instructions sent before each conversation, in place of {@link #DEFAULT_SYSTEM_PROMPT}.
+         * A null or blank prompt sends none.
+         *
+         * @param prompt the instructions for the model
+         * @return this builder
+         */
         public Builder withSystemPrompt(String prompt) {
             this.aiSystemPrompt = prompt;
             return this;

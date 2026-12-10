@@ -88,6 +88,8 @@ client.clearAIChat(phoneNumber); // "ابدأ من جديد"
 
 من 1.4.0، أخطاء الإعداد بتظهر وقت بناء الـclient مش مع أول رسالة. `build()` بترفض غياب الـAPI key لأي مزوّد غير `LOCAL`، و`withWhatsApp(...)` بترفض أي رابط مش `http` أو `https` كامل. ولو استدعيت مرسِل جاهز مباشرة برابط أو توكن غلط، بيرجع `SendResult` فاشل بدل ما يرمي استثناء.
 
+لو ما استخدمتش `withSystemPrompt(...)`، كل محادثة بتبدأ بـ`SmartIntegrationClient.Builder.DEFAULT_SYSTEM_PROMPT`: "You are a helpful assistant. Keep replies short." الإصدار 1.3.0 وما قبله كان بيبعت نفس المعنى بالعربي، فلو عايز ردود بالعربي حدّد الـprompt بنفسك زي المثال اللي فوق. والـprompt الفاضي معناه من غير system prompt.
+
 ## REST API لـPython و.NET وNode.js
 
 ### تشغيل الديمو على Windows بجافا 21 من غير Maven

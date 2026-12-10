@@ -136,7 +136,7 @@ class OrderNotificationsTest {
         var result = client.sendWhatsAppMessage("123", "hello");
         assertFalse(result.success());
         assertEquals(-1, result.statusCode());
-        assertTrue(result.errorMessage().contains("HttpTimeoutException"));
+        assertTimedOut(result.errorMessage());
     }
 
     @Test
@@ -150,7 +150,16 @@ class OrderNotificationsTest {
                 base.resolve("/slow"), "token", Duration.ofMillis(200));
         var result = slowMessaging.notifyCustomer("B", "456", "ready");
         assertFalse(result.success());
-        assertTrue(result.errorMessage().contains("HttpTimeoutException"));
+        assertTimedOut(result.errorMessage());
+    }
+
+    /**
+     * A send reports the exception's simple name. When the timeout expires before the connection is set up, as
+     * under load, the JDK throws HttpConnectTimeoutException, a subclass of HttpTimeoutException.
+     */
+    private static void assertTimedOut(String errorMessage) {
+        assertTrue(errorMessage.startsWith("HttpTimeoutException:")
+                || errorMessage.startsWith("HttpConnectTimeoutException:"), errorMessage);
     }
 
     @Test

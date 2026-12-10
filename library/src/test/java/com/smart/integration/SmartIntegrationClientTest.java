@@ -19,6 +19,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -111,6 +112,29 @@ class SmartIntegrationClientTest {
 
         assertEquals("ok", client.askAI("hi"));
         assertTrue(body.get().contains("\"options\":{\"num_predict\":512}"), body.get());
+    }
+
+    @Test
+    void theDefaultSystemPromptIsEnglish_andABlankPromptSendsNone() throws Exception {
+        var body = new AtomicReference<String>();
+        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/", exchange -> {
+            body.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            byte[] response = "{\"message\":{\"content\":\"ok\"}}".getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200, response.length);
+            exchange.getResponseBody().write(response);
+            exchange.close();
+        });
+        server.start();
+        URI endpoint = URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/api/chat");
+
+        new SmartIntegrationClient.Builder().withAI(AIProvider.LOCAL, null).withAIEndpoint(endpoint).build().askAI("hi");
+        assertTrue(body.get().contains("{\"role\":\"system\",\"content\":\"You are a helpful assistant. Keep replies short.\"}"),
+                body.get());
+
+        new SmartIntegrationClient.Builder().withAI(AIProvider.LOCAL, null).withAIEndpoint(endpoint)
+                .withSystemPrompt(" ").build().askAI("hi");
+        assertFalse(body.get().contains("\"system\""), body.get());
     }
 
     @Test

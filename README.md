@@ -88,6 +88,8 @@ client.clearAIChat(phoneNumber); // Start a fresh conversation for this user.
 
 From 1.4.0, configuration mistakes fail when you build the client, not on the first message. `build()` rejects a missing API key for any provider except `LOCAL`, and `withWhatsApp(...)` rejects a URL that is not an absolute `http` or `https` URL. A built-in sender you call directly reports a bad URL or token as a failed `SendResult` instead of throwing.
 
+Without `withSystemPrompt(...)`, each conversation starts with `SmartIntegrationClient.Builder.DEFAULT_SYSTEM_PROMPT`: "You are a helpful assistant. Keep replies short." Version 1.3.0 and earlier sent an Arabic prompt with the same meaning. A blank prompt sends none.
+
 ## REST API for Python, .NET, and Node.js
 
 ### Run the Windows demo with Java 21 (no Maven required)
