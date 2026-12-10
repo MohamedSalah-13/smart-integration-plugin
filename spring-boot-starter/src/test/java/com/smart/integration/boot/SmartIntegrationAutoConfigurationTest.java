@@ -32,6 +32,16 @@ class SmartIntegrationAutoConfigurationTest {
     }
 
     @Test
+    void closingTheContextClosesTheClient() {
+        var client = new AtomicReference<SmartIntegrationClient>();
+        runner.withPropertyValues("smart-integration.ai.provider=local")
+                .run(context -> client.set(context.getBean(SmartIntegrationClient.class)));
+
+        assertThatThrownBy(() -> client.get().askAI("hi"))
+                .isInstanceOf(IllegalStateException.class).hasMessage("SmartIntegrationClient is closed");
+    }
+
+    @Test
     void applicationClientTakesPrecedence() {
         var custom = new SmartIntegrationClient.Builder().build();
         runner.withBean(SmartIntegrationClient.class, () -> custom)

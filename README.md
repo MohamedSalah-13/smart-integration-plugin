@@ -90,6 +90,10 @@ From 1.4.0, configuration mistakes fail when you build the client, not on the fi
 
 Without `withSystemPrompt(...)`, each conversation starts with `SmartIntegrationClient.Builder.DEFAULT_SYSTEM_PROMPT`: "You are a helpful assistant. Keep replies short." Version 1.3.0 and earlier sent an Arabic prompt with the same meaning. A blank prompt sends none.
 
+From 1.4.0, `SmartIntegrationClient` is `AutoCloseable`. `close()` waits for requests in progress, then closes the HTTP clients the client created, including the sender your `withWhatsAppSender(...)` factory made. A `ChatProvider` you pass to `withAIProvider(...)` belongs to your application and stays open. After `close()`, `askAI` and the send methods throw `IllegalStateException`. Spring Boot closes the starter's client when the application context closes.
+
+Messages in one session are answered one at a time, and different sessions run in parallel. From 1.4.0, a virtual thread waiting for a reply no longer pins its carrier thread.
+
 ## REST API for Python, .NET, and Node.js
 
 ### Run the Windows demo with Java 21 (no Maven required)

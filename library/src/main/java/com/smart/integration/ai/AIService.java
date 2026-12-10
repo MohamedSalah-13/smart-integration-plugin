@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * خدمة موحّدة للتحدث مع أكثر من مزوّد AI بنفس الواجهة.
@@ -18,7 +19,7 @@ import java.util.UUID;
  * ده مهم لو الـ plugin ده هيُستخدم من بوت واتساب مثلاً، بحيث كل رقم هاتف له تاريخ محادثة
  * منفصل بدل ما يشتركوا كلهم في نفس الـ history (كان ده باگ في النسخة الأصلية).
  */
-public class AIService {
+public class AIService implements AutoCloseable {
 
     private static final Logger log = LoggerFactory.getLogger(AIService.class);
     private static final String DEFAULT_SESSION = "__default__";
@@ -31,6 +32,7 @@ public class AIService {
     private final String systemPrompt;
     private final URI endpoint;
     private final Duration timeout;
+    private final AtomicBoolean closed = new AtomicBoolean();
 
     public AIService(AIProvider provider, String apiKey, String systemPrompt) {
         this(provider, apiKey, systemPrompt, null);
@@ -97,9 +99,11 @@ public class AIService {
      * تاريخ محادثة مستقل عن الباقي، ونفس الـ AIService instance ممكن يخدم عدة مستخدمين بأمان.
      */
     public String sendMessage(String sessionId, String userMessage) throws AIServiceException {
+        if (closed.get()) throw new IllegalStateException("AIService is closed");
         var session = sessions.acquire(sessionId);
         try {
-            synchronized (session) {
+            session.lock.lock();
+            try {
                 List<ChatMessage> request = new ArrayList<>();
                 if (systemPrompt != null && !systemPrompt.isBlank()) {
                     request.add(new ChatMessage("system", systemPrompt));
@@ -115,6 +119,8 @@ public class AIService {
                     session.history.subList(0, 2).clear();
                 }
                 return response;
+            } finally {
+                session.lock.unlock();
             }
         } finally {
             sessions.release(sessionId, session);
@@ -133,6 +139,18 @@ public class AIService {
             UUID requestId = UUID.randomUUID();
             log.warn("AI request to {} failed (requestId={}, type={})", providerName, requestId, e.getClass().getSimpleName());
             throw new AIServiceException("Failed to get a response from " + providerName + " (requestId=" + requestId + ")", e);
+        }
+    }
+
+    /**
+     * Closes the HTTP client of a built-in provider, waiting for requests in progress to finish. A custom
+     * {@link ChatProvider} belongs to the application and stays open. Later messages throw
+     * {@link IllegalStateException}. Closing again does nothing.
+     */
+    @Override
+    public void close() {
+        if (closed.compareAndSet(false, true) && provider instanceof BuiltInChatProvider builtIn) {
+            builtIn.close();
         }
     }
 

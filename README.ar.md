@@ -90,6 +90,10 @@ client.clearAIChat(phoneNumber); // "ابدأ من جديد"
 
 لو ما استخدمتش `withSystemPrompt(...)`، كل محادثة بتبدأ بـ`SmartIntegrationClient.Builder.DEFAULT_SYSTEM_PROMPT`: "You are a helpful assistant. Keep replies short." الإصدار 1.3.0 وما قبله كان بيبعت نفس المعنى بالعربي، فلو عايز ردود بالعربي حدّد الـprompt بنفسك زي المثال اللي فوق. والـprompt الفاضي معناه من غير system prompt.
 
+من 1.4.0، `SmartIntegrationClient` بقى `AutoCloseable`. `close()` بتستنى الطلبات اللي شغالة تخلص، وبعدين تقفل اتصالات HTTP اللي الـclient عملها، ومنها المرسِل اللي عمله الـfactory بتاعك في `withWhatsAppSender(...)`. أما الـ`ChatProvider` اللي بتمرره لـ`withAIProvider(...)` فده بتاع تطبيقك ومش بيتقفل. بعد `close()`، `askAI` ودوال الإرسال بترمي `IllegalStateException`. Spring Boot بيقفل الـclient بتاع الـstarter لما الـapplication context يتقفل.
+
+رسايل الجلسة الواحدة بتترد واحدة ورا التانية، والجلسات المختلفة بتشتغل بالتوازي. ومن 1.4.0، الـvirtual thread اللي مستني رد ما بقاش بيثبّت الـcarrier thread بتاعه.
+
 ## REST API لـPython و.NET وNode.js
 
 ### تشغيل الديمو على Windows بجافا 21 من غير Maven

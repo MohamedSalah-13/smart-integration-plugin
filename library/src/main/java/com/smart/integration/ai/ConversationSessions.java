@@ -7,6 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.LongSupplier;
 
 /** Per-client storage. Registry operations never hold the registry lock during network I/O. */
@@ -73,11 +74,14 @@ final class ConversationSessions {
             idle.remove(id);
             session = active.get(id);
             if (session == null) return;
-            session.users++; // Keep the same monitor alive while waiting for an in-flight send.
+            session.users++; // Keep the same lock alive while waiting for an in-flight send.
         }
         try {
-            synchronized (session) {
+            session.lock.lock();
+            try {
                 session.history.clear();
+            } finally {
+                session.lock.unlock();
             }
         } finally {
             release(id, session);
@@ -86,6 +90,11 @@ final class ConversationSessions {
 
     static final class Session {
         final List<ChatMessage> history = new ArrayList<>();
+        /**
+         * Held while a message waits for its reply. A lock, not a monitor: on Java 21 a virtual thread that waits
+         * on the network while holding a monitor stays pinned to its carrier thread.
+         */
+        final ReentrantLock lock = new ReentrantLock();
         private int users;
         private long idleSince;
     }
