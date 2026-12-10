@@ -291,6 +291,12 @@ var sent = client.sendWhatsAppTemplate("+201234567890",
 
 ### نشر إصدار جديد
 
+تأكد أولًا أن مزوّدي الـAI الحقيقيين يقبلون الطلبات التي تبنيها المكتبة، ومنها حد التوكنز للرد. يرسل `LiveProviderCheck` طلبين قصيرين لكل مزوّد ضُبط مفتاحه (`OPENAI_API_KEY`، `GROQ_API_KEY`، `ANTHROPIC_API_KEY`، `GEMINI_API_KEY`؛ و`OLLAMA_MODEL` يضيف Ollama المحلي)، وتُحسب تكلفتها على هذه المفاتيح. ولا يعمل أبدًا مع البناء العادي.
+
+```bash
+./mvnw -pl library test -Dtest=LiveProviderCheck
+```
+
 اضبط `revision` في `pom.xml` الجذري على النسخة الجديدة من غير `-SNAPSHOT`، واضبط `smart-integration.version` في ملفي POM للمثالين على نفس النسخة. ارفع التغييرات، ثم انشر GitHub Release من نفس الـcommit بتاج يطابق النسخة الجديدة. التاج يقبل البادئة `v`. بعد الإصدار، اضبط `revision` على النسخة التالية مع `-SNAPSHOT`. [إنشاء GitHub Release](https://github.com/MohamedSalah-13/smart-integration-plugin/releases/new)
 
 عند نشر الـRelease، تتحقق GitHub Actions من تطابق التاج مع `revision`، وتختبر المكتبة والـStarter والمثالين. بعدها توقّع الـPOM الأب والمكتبة والـStarter وتنشرهم مع ملفات المصادر وJavadoc في عملية نشر واحدة. وبعد النشر تشغّل مثال Spring Boot بمخزن Maven فارغ للتحقق من التنزيل. تقدر تتابع التنفيذ في [سجل النشر](https://github.com/MohamedSalah-13/smart-integration-plugin/actions/workflows/publish.yml) و[عمليات نشر Central](https://central.sonatype.com/publishing/deployments).

@@ -291,6 +291,12 @@ The root `pom.xml` is the parent of the library in `library/` and the starter in
 
 ### Publish a release
 
+First check that the real AI providers accept the requests the library builds, including the reply token limit. `LiveProviderCheck` sends two short requests to each provider whose key is set (`OPENAI_API_KEY`, `GROQ_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`; `OLLAMA_MODEL` adds a local Ollama), billed to those keys. It never runs in the normal build.
+
+```bash
+./mvnw -pl library test -Dtest=LiveProviderCheck
+```
+
 Set `revision` in the root `pom.xml` to the new version without `-SNAPSHOT`, and set `smart-integration.version` in both example POMs to the same version. Push the changes and publish a GitHub release from that commit. The tag must match the new version and may include a leading `v`. After the release, set `revision` to the next version with `-SNAPSHOT`. [Create a release](https://github.com/MohamedSalah-13/smart-integration-plugin/releases/new)
 
 GitHub Actions checks the tag against `revision` and tests the library, the starter, and both examples. It signs the parent POM, the library, and the starter, and publishes them with their sources and Javadoc as one deployment. Once Central has published them, it runs the Spring Boot example against a fresh Maven repository. [Release workflow](https://github.com/MohamedSalah-13/smart-integration-plugin/actions/workflows/publish.yml) · [Central deployments](https://central.sonatype.com/publishing/deployments)
