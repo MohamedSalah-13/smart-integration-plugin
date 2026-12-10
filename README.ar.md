@@ -13,7 +13,7 @@
 - **الذكاء الاصطناعي**: OpenAI, Google Gemini, Anthropic (Claude), Groq, أو موديل محلي عبر Ollama — بنفس الكود بغض النظر عن الـ provider.
 - **واتساب**: إرسال رسائل نصية عبر UltraMsg, Meta Cloud API, WaSenderAPI, أو أي provider تاني بيستخدم JSON + Bearer token (Generic).
 
-مبني بـ Java 21 و Maven.
+مبني بـ Java 21 و Maven. التغييرات في كل إصدار موجودة في [CHANGELOG.md](CHANGELOG.md) (بالإنجليزي).
 
 ## المتطلبات
 

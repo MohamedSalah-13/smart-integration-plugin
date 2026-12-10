@@ -16,6 +16,10 @@ import java.util.Objects;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 
+/**
+ * Sends WhatsApp messages and asks an AI provider, configured once with {@link Builder}. One client is safe to share
+ * between threads. Close it when the application stops; Spring Boot closes the starter's client for you.
+ */
 public class SmartIntegrationClient implements AutoCloseable {
 
     private final String waApiUrl;
@@ -32,9 +36,12 @@ public class SmartIntegrationClient implements AutoCloseable {
         this.aiService = builder.createAIService();
     }
 
-    // ==========================================
-    // واجهة الواتساب
-    // ==========================================
+    /**
+     * Sends a text message. Failures, including HTTP errors and timeouts, come back as a failed {@link
+     * WhatsAppSender.SendResult} rather than an exception.
+     *
+     * @throws IllegalStateException if WhatsApp is not configured or the client is closed
+     */
     public WhatsAppSender.SendResult sendWhatsAppMessage(String phone, String message) {
         requireOpen();
         if (waSender == null) {
@@ -57,32 +64,39 @@ public class SmartIntegrationClient implements AutoCloseable {
         return waSender.sendTemplate(waApiUrl, waApiToken, phone, Objects.requireNonNull(template, "template"));
     }
 
-    // ==========================================
-    // واجهة الذكاء الاصطناعي
-    // ==========================================
-
-    /** يستخدم جلسة محادثة واحدة مشتركة - مناسب لتطبيق ذو مستخدم واحد فقط. */
+    /**
+     * Asks the AI in one shared session, for an application with a single user.
+     *
+     * @return the assistant's reply
+     * @throws AIServiceException    if no reply arrives; see {@link AIServiceException#isRetryable()}
+     * @throws IllegalStateException if AI is not configured or the client is closed
+     */
     public String askAI(String message) throws AIServiceException {
         requireAiConfigured();
         return aiService.sendMessage(message);
     }
 
     /**
-     * يستخدم جلسة محادثة مستقلة لكل sessionId (مثلاً رقم هاتف واتساب)، بحيث
-     * لو الـ plugin ده بيخدم أكتر من مستخدم في نفس الوقت (بوت واتساب مثلاً)،
-     * كل مستخدم يكون ليه تاريخ محادثة منفصل تمامًا عن الباقي.
+     * Asks the AI in the session {@code sessionId}, such as a customer's phone number, so each user of a multi-user
+     * bot has a separate history.
+     *
+     * @return the assistant's reply
+     * @throws AIServiceException    if no reply arrives; see {@link AIServiceException#isRetryable()}
+     * @throws IllegalStateException if AI is not configured or the client is closed
      */
     public String askAI(String sessionId, String message) throws AIServiceException {
         requireAiConfigured();
         return aiService.sendMessage(sessionId, message);
     }
 
+    /** Clears the shared session's history. Does nothing when AI is not configured. */
     public void clearAIChat() {
         if (aiService != null) {
             aiService.clearHistory();
         }
     }
 
+    /** Clears one session's history so its next question starts a new conversation. */
     public void clearAIChat(String sessionId) {
         if (aiService != null) {
             aiService.clearHistory(sessionId);
@@ -117,9 +131,7 @@ public class SmartIntegrationClient implements AutoCloseable {
         }
     }
 
-    // ==========================================
-    // نمط البناء (Builder)
-    // ==========================================
+    /** Configures a {@link SmartIntegrationClient}. Set up AI, WhatsApp, or both, then call {@link #build()}. */
     public static class Builder {
         /** Sent before each conversation unless {@link #withSystemPrompt(String)} replaces it. */
         public static final String DEFAULT_SYSTEM_PROMPT = "You are a helpful assistant. Keep replies short.";
@@ -140,6 +152,15 @@ public class SmartIntegrationClient implements AutoCloseable {
         private int aiRetries;
         private String aiSystemPrompt = DEFAULT_SYSTEM_PROMPT;
 
+        /**
+         * Sends WhatsApp messages through a built-in provider. A null provider turns WhatsApp off.
+         *
+         * @param apiUrl   the provider's full send URL, such as UltraMsg's {@code .../instanceXXXX/messages/chat}
+         * @param apiToken the provider's token
+         * @return this builder
+         * @throws IllegalArgumentException if a provider is given without a token, or with a URL that is not an
+         *                                  absolute http or https URL
+         */
         public Builder withWhatsApp(WhatsAppProvider provider, String apiUrl, String apiToken) {
             if (provider != null && (apiUrl == null || apiUrl.isBlank() || apiToken == null || apiToken.isBlank())) {
                 throw new IllegalArgumentException(
@@ -153,7 +174,13 @@ public class SmartIntegrationClient implements AutoCloseable {
             return this;
         }
 
-        /** Creates the application's sender once per client with its configured request timeout. */
+        /**
+         * Sends WhatsApp messages through the application's own sender. The factory is called once, in
+         * {@link #build()}, with the configured request timeout, and the client closes the sender it returns.
+         *
+         * @return this builder
+         * @throws IllegalArgumentException if {@code apiUrl} is not an absolute http or https URL
+         */
         public Builder withWhatsAppSender(Function<Duration, WhatsAppSender> factory, String apiUrl, String apiToken) {
             Objects.requireNonNull(factory, "factory");
             requireHttpUrl(apiUrl);
@@ -174,6 +201,12 @@ public class SmartIntegrationClient implements AutoCloseable {
             }
         }
 
+        /**
+         * Sets the deadline for one WhatsApp request. The default is 20 seconds for UltraMsg and 15 for the others.
+         *
+         * @return this builder
+         * @throws IllegalArgumentException if {@code timeout} is null, zero or negative
+         */
         public Builder withWhatsAppTimeout(Duration timeout) {
             this.waTimeout = positiveTimeout(timeout);
             return this;
@@ -189,6 +222,12 @@ public class SmartIntegrationClient implements AutoCloseable {
                     : WhatsAppSenderFactory.create(waProvider, waTimeout);
         }
 
+        /**
+         * Asks a built-in AI provider. {@link #build()} rejects a missing key for every provider except
+         * {@link AIProvider#LOCAL}, which runs Ollama without one.
+         *
+         * @return this builder
+         */
         public Builder withAI(AIProvider provider, String apiKey) {
             this.customAI = null;
             this.aiProvider = provider;
@@ -204,12 +243,26 @@ public class SmartIntegrationClient implements AutoCloseable {
             return this;
         }
 
+        /**
+         * Sends AI requests to this full URI instead of the provider's default, for example a proxy or an
+         * OpenAI-compatible server. Required with {@link #withAIProvider(ChatProvider)}.
+         *
+         * @return this builder
+         * @throws IllegalArgumentException if {@code endpoint} is not an absolute http or https URI
+         */
         public Builder withAIEndpoint(URI endpoint) {
             HttpRequest.newBuilder(endpoint);
             this.aiEndpoint = endpoint;
             return this;
         }
 
+        /**
+         * Sets the deadline for one AI request. The default is 120 seconds for {@link AIProvider#LOCAL} and 60 for
+         * the others. With {@link #withAIRetries(int)}, each attempt gets the full timeout.
+         *
+         * @return this builder
+         * @throws IllegalArgumentException if {@code timeout} is null, zero or negative
+         */
         public Builder withAITimeout(Duration timeout) {
             this.aiTimeout = positiveTimeout(timeout);
             return this;
@@ -234,7 +287,7 @@ public class SmartIntegrationClient implements AutoCloseable {
                     aiRetries);
         }
 
-        /** اختياري: يحدد موديل مختلف عن الافتراضي الخاص بالـ provider (موصى به). */
+        /** Sets the model instead of the provider's default. Recommended, because providers retire models. */
         public Builder withAIModel(String model) {
             this.aiModel = model;
             return this;
@@ -292,6 +345,13 @@ public class SmartIntegrationClient implements AutoCloseable {
             return this;
         }
 
+        /**
+         * Creates the client.
+         *
+         * @throws IllegalArgumentException if a built-in AI provider other than LOCAL has no API key
+         * @throws IllegalStateException    if a custom AI provider has no endpoint, or is combined with
+         *                                  {@link #withAIMaxTokens(int)}
+         */
         public SmartIntegrationClient build() {
             return new SmartIntegrationClient(this);
         }

@@ -13,10 +13,9 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 
 /**
- * أساس مشترك للمزودين اللي بيبعتوا JSON عن طريق POST مع Bearer token
- * (UltraMsg مختلف عن دول لأنه form-encoded بدون Bearer، فبيفضل مستقل).
- * كل الفرق بين GenericSender/MetaCloudSender/WaSenderSender هو شكل الـ payload بس،
- * فده بيشيل التكرار اللي كان موجود في التلات كلاسات دول.
+ * The base for senders that POST a JSON payload with a Bearer token: Meta Cloud, WaSenderAPI, the generic gateway,
+ * and your own. A subclass builds the payload and may read the provider's message ID. UltraMsg sends a form with
+ * the token in it instead, so it does not extend this class.
  */
 public abstract class AbstractJsonWhatsAppSender implements WhatsAppSender {
 
