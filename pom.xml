@@ -42,7 +42,7 @@
 
     <properties>
         <!-- The single version of the parent, library and starter. Releases drop -SNAPSHOT. -->
-        <revision>1.4.0-SNAPSHOT</revision>
+        <revision>1.4.0</revision>
         <maven.compiler.release>21</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <!-- Timestamp for reproducible archives. Maven 3.10 defaults it to 1980, which also puts 1980

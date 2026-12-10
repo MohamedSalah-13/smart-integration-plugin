@@ -4,7 +4,7 @@ Changes to the library (`smart-integration-plugin`) and the Spring Boot starter 
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased] — 1.4.0
+## [1.4.0] — 2026-12-10
 
 ### Added
 
@@ -71,7 +71,7 @@ These can change how an existing application behaves:
 - Bounded conversation history per session.
 - A standalone Java consumer example.
 
-[Unreleased]: https://github.com/MohamedSalah-13/smart-integration-plugin/compare/v1.3.0...HEAD
+[1.4.0]: https://github.com/MohamedSalah-13/smart-integration-plugin/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/MohamedSalah-13/smart-integration-plugin/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/MohamedSalah-13/smart-integration-plugin/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/MohamedSalah-13/smart-integration-plugin/releases/tag/v1.1.0
