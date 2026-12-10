@@ -35,6 +35,7 @@ These can change how an existing application behaves:
 
 - A parent POM (`smart-integration-parent`) builds the library from `library/` and the starter, and publishes all three to Maven Central in one deployment.
 - The Maven wrapper (`./mvnw`, Maven 3.10.2) builds the project, and Dependabot proposes dependency updates every week.
+- Every pull request builds the Maven Central bundle without signing or uploading it, and checks that it holds the POMs, JARs, sources, Javadoc and checksums Central requires.
 
 ## [1.3.0] — 2026-12-06
 
