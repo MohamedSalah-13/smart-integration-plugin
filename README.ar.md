@@ -86,6 +86,8 @@ String replyForUser = client.askAI(phoneNumber, "ابعتلي ملخص الطل�
 client.clearAIChat(phoneNumber); // "ابدأ من جديد"
 ```
 
+من 1.4.0، أخطاء الإعداد بتظهر وقت بناء الـclient مش مع أول رسالة. `build()` بترفض غياب الـAPI key لأي مزوّد غير `LOCAL`، و`withWhatsApp(...)` بترفض أي رابط مش `http` أو `https` كامل. ولو استدعيت مرسِل جاهز مباشرة برابط أو توكن غلط، بيرجع `SendResult` فاشل بدل ما يرمي استثناء.
+
 ## REST API لـPython و.NET وNode.js
 
 ### تشغيل الديمو على Windows بجافا 21 من غير Maven

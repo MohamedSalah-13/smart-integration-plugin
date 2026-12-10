@@ -27,7 +27,6 @@ public class AIService {
     private final ConversationSessions sessions;
     private final ChatProvider provider;
     private final String providerName;
-    private final boolean missingApiKey;
     private final String model;
     private final String systemPrompt;
     private final URI endpoint;
@@ -52,7 +51,8 @@ public class AIService {
      * @param maxTokens the most tokens one reply may generate, including a reasoning model's reasoning tokens,
      *                  or null for the provider's default. OpenAI, Groq, and Anthropic then receive 1000,
      *                  and Gemini and Ollama apply their own limit.
-     * @throws IllegalArgumentException if {@code maxTokens} is less than 1
+     * @throws IllegalArgumentException if {@code maxTokens} is less than 1, or {@code apiKey} is blank for a
+     *                                  provider other than {@link AIProvider#LOCAL}
      */
     public AIService(AIProvider provider, String apiKey, String systemPrompt, String model,
                      URI endpoint, Duration timeout, Integer maxTokens) {
@@ -63,9 +63,11 @@ public class AIService {
               URI endpoint, Duration timeout, Integer maxTokens, ConversationSessions sessions) {
         if (provider == null) throw new IllegalArgumentException("AIProvider must not be null");
         if (maxTokens != null && maxTokens < 1) throw new IllegalArgumentException("maxTokens must be positive");
+        if (provider != AIProvider.LOCAL && (apiKey == null || apiKey.isBlank())) {
+            throw new IllegalArgumentException("API Key is missing for provider: " + provider.name());
+        }
         this.provider = new BuiltInChatProvider(provider, apiKey, maxTokens);
         this.providerName = provider.name();
-        this.missingApiKey = provider != AIProvider.LOCAL && (apiKey == null || apiKey.isBlank());
         this.systemPrompt = systemPrompt;
         this.model = model == null || model.isBlank() ? provider.getDefaultModel() : model;
         this.endpoint = endpoint != null ? endpoint : URI.create(provider.buildApiUrl(this.model));
@@ -77,7 +79,6 @@ public class AIService {
     public AIService(ChatProvider provider, String systemPrompt, String model, URI endpoint, Duration timeout) {
         this.provider = Objects.requireNonNull(provider, "provider");
         this.providerName = "custom AI provider";
-        this.missingApiKey = false;
         this.systemPrompt = systemPrompt;
         this.model = model;
         this.endpoint = Objects.requireNonNull(endpoint, "endpoint");
@@ -96,8 +97,6 @@ public class AIService {
      * تاريخ محادثة مستقل عن الباقي، ونفس الـ AIService instance ممكن يخدم عدة مستخدمين بأمان.
      */
     public String sendMessage(String sessionId, String userMessage) throws AIServiceException {
-        if (missingApiKey) throw new IllegalArgumentException("API Key is missing for provider: " + providerName);
-
         var session = sessions.acquire(sessionId);
         try {
             synchronized (session) {

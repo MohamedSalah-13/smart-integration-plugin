@@ -53,16 +53,15 @@ public abstract class AbstractJsonWhatsAppSender implements WhatsAppSender {
 
     /** Posts a JSON payload with Bearer authentication and the configured request timeout. */
     protected final SendResult post(String apiUrl, String apiToken, ObjectNode payload) {
-        HttpRequest request = HttpRequest.newBuilder()
-                .uri(URI.create(apiUrl))
-                .timeout(timeout)
-                .header("Authorization", "Bearer " + apiToken)
-                .header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(payload.toString()))
-                .build();
-
         log.debug("Sending WhatsApp message via {}", getClass().getSimpleName());
         try {
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(apiUrl))
+                    .timeout(timeout)
+                    .header("Authorization", "Bearer " + apiToken)
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(payload.toString()))
+                    .build();
             HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
             SendResult result = mapResponse(response);
             if (!result.success()) {
@@ -75,7 +74,9 @@ public abstract class AbstractJsonWhatsAppSender implements WhatsAppSender {
             // Keep the caller's interrupt, so a shutting-down executor still sees it.
             if (e instanceof InterruptedException) Thread.currentThread().interrupt();
             log.warn("WhatsApp send via {} failed: {}", getClass().getSimpleName(), e.getClass().getSimpleName());
-            return SendResult.error(e.getClass().getSimpleName() + ": " + e.getMessage());
+            // The JDK's message for a bad URL or header repeats the URL or the token, so it is not passed on.
+            String detail = e instanceof IllegalArgumentException ? "invalid API URL or token" : e.getMessage();
+            return SendResult.error(e.getClass().getSimpleName() + ": " + detail);
         }
     }
 

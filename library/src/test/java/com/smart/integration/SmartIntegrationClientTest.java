@@ -3,9 +3,12 @@ package com.smart.integration;
 import com.smart.integration.ai.AIProvider;
 import com.smart.integration.whatsapp.WhatsAppProvider;
 import com.smart.integration.whatsapp.WhatsAppSender;
+import com.smart.integration.whatsapp.WhatsAppSenderFactory;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -112,10 +115,37 @@ class SmartIntegrationClientTest {
 
     @Test
     void withAI_doesNotRequireApiKey_forLocalProviderAtBuildTime() {
-        // AIProvider.LOCAL (Ollama) بيشتغل من غير API key؛ التحقق بيحصل وقت الاستخدام مش وقت الـ build.
+        // Ollama needs no API key, so build() accepts a missing one for LOCAL only.
         SmartIntegrationClient client = new SmartIntegrationClient.Builder()
                 .withAI(AIProvider.LOCAL, null)
                 .build();
         assertDoesNotThrow(() -> client.clearAIChat());
+    }
+
+    @Test
+    void build_rejectsAMissingAiKey_insteadOfFailingOnTheFirstQuestion() {
+        var builder = new SmartIntegrationClient.Builder().withAI(AIProvider.OPENAI, " ");
+        var failure = assertThrows(IllegalArgumentException.class, builder::build);
+        assertEquals("API Key is missing for provider: OPENAI", failure.getMessage());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"not a url", "ftp://example.com/send", "example.com/send", "http:///send",
+            "https://bad host/send?token=SECRET"})
+    void withWhatsApp_rejectsAUrlNoSenderCouldCall(String apiUrl) {
+        for (WhatsAppProvider provider : WhatsAppProvider.values()) {
+            var failure = assertThrows(IllegalArgumentException.class,
+                    () -> new SmartIntegrationClient.Builder().withWhatsApp(provider, apiUrl, "token"));
+            assertEquals("apiUrl must be an absolute http or https URL", failure.getMessage());
+        }
+        var custom = assertThrows(IllegalArgumentException.class, () -> new SmartIntegrationClient.Builder()
+                .withWhatsAppSender(timeout -> WhatsAppSenderFactory.create(WhatsAppProvider.GENERIC), apiUrl, "token"));
+        assertEquals("apiUrl must be an absolute http or https URL", custom.getMessage());
+    }
+
+    @Test
+    void withWhatsApp_withoutProvider_stillTurnsWhatsAppOff() {
+        var client = new SmartIntegrationClient.Builder().withWhatsApp(null, null, null).build();
+        assertThrows(IllegalStateException.class, () -> client.sendWhatsAppMessage("+201234567890", "hi"));
     }
 }

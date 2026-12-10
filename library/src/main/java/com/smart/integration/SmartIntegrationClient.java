@@ -115,6 +115,7 @@ public class SmartIntegrationClient {
                 throw new IllegalArgumentException(
                         "apiUrl and apiToken are required when a WhatsApp provider is configured.");
             }
+            if (provider != null) requireHttpUrl(apiUrl);
             this.waFactory = null;
             this.waProvider = provider;
             this.waApiUrl = apiUrl;
@@ -125,12 +126,22 @@ public class SmartIntegrationClient {
         /** Creates the application's sender once per client with its configured request timeout. */
         public Builder withWhatsAppSender(Function<Duration, WhatsAppSender> factory, String apiUrl, String apiToken) {
             Objects.requireNonNull(factory, "factory");
-            HttpRequest.newBuilder(URI.create(apiUrl));
+            requireHttpUrl(apiUrl);
             this.waFactory = factory;
             this.waProvider = null;
             this.waApiUrl = apiUrl;
             this.waApiToken = apiToken;
             return this;
+        }
+
+        /** Rejects a URL the senders could never call, so the mistake shows at startup instead of on each send. */
+        private static void requireHttpUrl(String apiUrl) {
+            try {
+                HttpRequest.newBuilder(URI.create(apiUrl));
+            } catch (IllegalArgumentException e) {
+                // The JDK's message repeats the URL, which can carry a token.
+                throw new IllegalArgumentException("apiUrl must be an absolute http or https URL");
+            }
         }
 
         public Builder withWhatsAppTimeout(Duration timeout) {

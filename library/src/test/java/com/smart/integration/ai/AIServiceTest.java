@@ -6,6 +6,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.NullAndEmptySource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -25,10 +26,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AIServiceTest {
 
-    @Test
-    void sendMessage_throwsWithoutHittingNetwork_whenApiKeyMissing() {
-        AIService service = new AIService(AIProvider.OPENAI, null, "system prompt");
-        assertThrows(IllegalArgumentException.class, () -> service.sendMessage("hi"));
+    /** A missing key fails when the service is created, before any request, and never on the first message. */
+    @ParameterizedTest
+    @EnumSource(value = AIProvider.class, names = "LOCAL", mode = EnumSource.Mode.EXCLUDE)
+    void constructorRejectsAMissingApiKey(AIProvider provider) {
+        for (String key : new String[] {null, "", "  "}) {
+            var failure = assertThrows(IllegalArgumentException.class,
+                    () -> new AIService(provider, key, "system prompt"), "key=" + key);
+            assertEquals("API Key is missing for provider: " + provider.name(), failure.getMessage());
+        }
     }
 
     @Test
