@@ -49,3 +49,33 @@ jobs:
             examples/spring-boot-order-notifications/target/surefire-reports/
             rest-api/target/surefire-reports/
           if-no-files-found: ignore
+
+  # Builds what publish.yml sends to Maven Central, without signing, installing or uploading it, and
+  # checks the bundle. Without this job, the release profile would first run during a real release.
+  central-bundle:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          java-version: "21"
+          distribution: "temurin"
+          cache: "maven"
+
+      # The bundle is built as the release version, because Central bundles never contain snapshots.
+      - name: Build the Central bundle without signing, installing or uploading it
+        run: |
+          version=$(python3 -c "import xml.etree.ElementTree as ET; print(ET.parse('pom.xml').findtext('{*}properties/{*}revision'))")
+          version="${version%-SNAPSHOT}"
+          echo "BUNDLE_VERSION=$version" >> "$GITHUB_ENV"
+          ./mvnw --batch-mode --no-transfer-progress -Pcentral-release -DskipTests \
+            -Dgpg.skip=true -DskipUpload=true -Dmaven.install.skip=true "-Drevision=$version" deploy
+
+      - name: Check the bundle
+        run: python3 .github/scripts/check-central-bundle.py target/central-publishing/central-bundle.zip "$BUNDLE_VERSION"
