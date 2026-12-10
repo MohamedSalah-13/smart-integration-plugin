@@ -14,9 +14,8 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 
 /**
- * UltraMsg بيستخدم form-encoded body بدون Authorization header (التوكن بيتبعت
- * كـ form field)، فمختلف كفاية عن باقي الـ senders إنه يفضل مستقل بدل الوراثة
- * من AbstractJsonWhatsAppSender.
+ * Sends through UltraMsg, which takes a form-encoded body with the token as a form field and no Authorization
+ * header. That is why it does not extend {@link AbstractJsonWhatsAppSender}.
  */
 public class UltraMsgSender implements WhatsAppSender {
 

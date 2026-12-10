@@ -14,17 +14,21 @@ import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * خدمة موحّدة للتحدث مع أكثر من مزوّد AI بنفس الواجهة.
+ * Chats with a built-in or custom AI provider through one interface, keeping a separate conversation history for
+ * each session.
  * <p>
- * تدعم أكثر من "جلسة محادثة" (session) في نفس الوقت عن طريق sendMessage(sessionId, message):
- * ده مهم لو الـ plugin ده هيُستخدم من بوت واتساب مثلاً، بحيث كل رقم هاتف له تاريخ محادثة
- * منفصل بدل ما يشتركوا كلهم في نفس الـ history (كان ده باگ في النسخة الأصلية).
+ * {@link #sendMessage(String, String)} takes a session ID, such as a customer's phone number, so one service can
+ * serve many users at once without mixing their histories. Messages in one session are answered one at a time.
+ * {@link com.smart.integration.SmartIntegrationClient} creates one for you; use this class directly only without
+ * the client.
+ *
+ * @see com.smart.integration.SmartIntegrationClient
  */
 public class AIService implements AutoCloseable {
 
     private static final Logger log = LoggerFactory.getLogger(AIService.class);
     private static final String DEFAULT_SESSION = "__default__";
-    private static final int MAX_HISTORY_MESSAGES = 20; // لا يشمل الـ system prompt
+    private static final int MAX_HISTORY_MESSAGES = 20; // The system prompt is not counted.
     /** The most retries {@code retries} may ask for. */
     public static final int MAX_RETRIES = 5;
     private static final long FIRST_BACKOFF_MILLIS = 1000;
@@ -138,14 +142,22 @@ public class AIService implements AutoCloseable {
         this.sessions = new ConversationSessions();
     }
 
-    /** يرسل رسالة ضمن الجلسة الافتراضية (مناسب لتطبيق ذو مستخدم واحد). */
+    /**
+     * Sends a message in the default session, for an application with a single user.
+     *
+     * @return the assistant's reply
+     * @throws AIServiceException if no reply arrives; see {@link AIServiceException#isRetryable()}
+     */
     public String sendMessage(String userMessage) throws AIServiceException {
         return sendMessage(DEFAULT_SESSION, userMessage);
     }
 
     /**
-     * يرسل رسالة ضمن جلسة محددة (مثلاً رقم هاتف واتساب)، بحيث كل جلسة عندها
-     * تاريخ محادثة مستقل عن الباقي، ونفس الـ AIService instance ممكن يخدم عدة مستخدمين بأمان.
+     * Sends a message in the session {@code sessionId}, such as a customer's phone number. Each session has its own
+     * history, and one service can serve many sessions at once. A failed message leaves the history unchanged.
+     *
+     * @return the assistant's reply
+     * @throws AIServiceException if no reply arrives; see {@link AIServiceException#isRetryable()}
      */
     public String sendMessage(String sessionId, String userMessage) throws AIServiceException {
         if (closed.get()) throw new IllegalStateException("AIService is closed");
@@ -251,12 +263,12 @@ public class AIService implements AutoCloseable {
         }
     }
 
-    /** يمسح تاريخ الجلسة الافتراضية. */
+    /** Clears the default session's history. */
     public void clearHistory() {
         clearHistory(DEFAULT_SESSION);
     }
 
-    /** يمسح تاريخ جلسة محددة (مثلاً بعد ما مستخدم واتساب معين يطلب "ابدأ من جديد"). */
+    /** Clears one session's history, for example when a customer asks to start over. Waits for a reply in progress. */
     public void clearHistory(String sessionId) {
         sessions.clear(sessionId);
     }

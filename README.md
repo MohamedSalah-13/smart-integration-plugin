@@ -13,7 +13,7 @@ Smart Integration Plugin is a Java library for chat and WhatsApp messaging. Conf
 - **AI chat** supports OpenAI, Google Gemini, Anthropic Claude, Groq, and local models served by Ollama.
 - **WhatsApp messaging** supports UltraMsg, Meta Cloud API, WaSenderAPI, and gateways that accept JSON with Bearer authentication.
 
-The library is built with Java 21 and Maven.
+The library is built with Java 21 and Maven. [CHANGELOG.md](CHANGELOG.md) lists what changed in each release.
 
 ## Requirements
 
