@@ -24,7 +24,7 @@ These can change how an existing application behaves:
 - **Configuration mistakes fail when the client is built.** `build()`, and the `AIService` constructor, reject a missing API key for every provider except `LOCAL` instead of failing on the first message. `withWhatsApp(...)` rejects a URL that is not an absolute `http` or `https` URL.
 - A built-in WhatsApp sender called directly with a bad URL or token returns a failed `SendResult` instead of throwing. The result does not repeat the token.
 - `SmartIntegrationProperties.Ai` has two more components, `maxTokens` and `retries`. 1.3.0's six-argument constructor still works.
-- Gson 2.15.0, Jackson databind 2.22.4 and SLF4J 2.0.20, from Gson 2.10.1, Jackson 2.15.2 and SLF4J 2.0.16.
+- Gson 2.15.0, Jackson databind 2.23.0 and SLF4J 2.0.20, from Gson 2.10.1, Jackson 2.15.2 and SLF4J 2.0.16.
 
 ### Fixed
 
