@@ -22,7 +22,7 @@
 
 ## التثبيت
 
-الإصدار **1.3.0** متاح على [Maven Central](https://central.sonatype.com/artifact/io.github.mohamedsalah-13/smart-integration-plugin/1.3.0).
+الإصدار **1.4.0** متاح على [Maven Central](https://central.sonatype.com/artifact/io.github.mohamedsalah-13/smart-integration-plugin/1.4.0).
 
 ### Maven
 
@@ -32,7 +32,7 @@
 <dependency>
     <groupId>io.github.mohamedsalah-13</groupId>
     <artifactId>smart-integration-plugin</artifactId>
-    <version>1.3.0</version>
+    <version>1.4.0</version>
 </dependency>
 ```
 
@@ -46,7 +46,7 @@ repositories {
 }
 
 dependencies {
-    implementation("io.github.mohamedsalah-13:smart-integration-plugin:1.3.0")
+    implementation("io.github.mohamedsalah-13:smart-integration-plugin:1.4.0")
 }
 ```
 
@@ -118,13 +118,13 @@ client.clearAIChat(phoneNumber); // "ابدأ من جديد"
 
 ![يضبط Spring Boot العميل من application.yml ويتيحه للحقن](docs/images/spring-boot-configuration.png)
 
-أضف [حزمة الـStarter](https://central.sonatype.com/artifact/io.github.mohamedsalah-13/smart-integration-spring-boot-starter/1.3.0) إلى تطبيق يستخدم Java 21 وSpring Boot 3.5.
+أضف [حزمة الـStarter](https://central.sonatype.com/artifact/io.github.mohamedsalah-13/smart-integration-spring-boot-starter/1.4.0) إلى تطبيق يستخدم Java 21 وSpring Boot 3.5.
 
 ```xml
 <dependency>
     <groupId>io.github.mohamedsalah-13</groupId>
     <artifactId>smart-integration-spring-boot-starter</artifactId>
-    <version>1.3.0</version>
+    <version>1.4.0</version>
 </dependency>
 ```
 
