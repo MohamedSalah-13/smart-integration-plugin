@@ -39,7 +39,7 @@ From the repository root, start the API with Maven. The default AI provider is O
 mvn -f rest-api/pom.xml spring-boot:run
 ```
 
-The API listens on `http://127.0.0.1:8080`. Since 1.0.0-beta.2, both chat and WhatsApp require an application key outside the local `demo` profile. The 1.0.0-beta.1 JAR accepts requests without a key, so replace it before running anything other than the demo. Use HTTPS when accessing the API across machines.
+The API listens on `http://127.0.0.1:8080`. Since 1.0.0-beta.2, both chat and WhatsApp require an application key outside the local `demo` profile. The 1.0.0-beta.1 JAR accepts requests without a key, so replace it before running anything other than the demo. [Permissions](#permissions), the [request size limit](#request-size), and separate chat history per application are newer than the 1.0.0-beta.4 JAR, which ignores their settings, so build from source to use them until the next release. Use HTTPS when accessing the API across machines.
 
 ### Application keys
 
@@ -53,9 +53,11 @@ integration:
       support: ${SUPPORT_APP_KEY}
 ```
 
-Give each client only its own key. In the examples below, set the client's `APP_API_KEY` environment variable to that value. Send it in the `X-API-Key` header on every request. Missing or unknown keys return HTTP 401, including when no keys are configured. Session history is scoped to the configured application ID, so both clients can use the same `sessionId`. Keep the application ID when rotating its key. The local demo runs without keys.
+Give each client only its own key. In the examples below, set the client's `APP_API_KEY` environment variable to that value. Send it in the `X-API-Key` header on every request. Missing or unknown keys return HTTP 401, including when no keys are configured. Each application keeps its chat history in its own store, so both clients can use the same `sessionId` and one application's conversations never push out another's. Keep the application ID when rotating its key. The local demo runs without keys.
 
-Each application may send 60 requests per minute across both routes. The minute starts with the application's first request. Further requests return HTTP 429 with a `Retry-After` header giving the seconds until the allowance resets. Requests with a missing or unknown key do not count. To change the allowance, set `integration.api.requests-per-minute` or the environment variable `INTEGRATION_API_REQUESTSPERMINUTE` to a whole number of at least 1 before starting the server. The allowance is counted in memory by each running instance.
+Each application may send 60 requests per minute across all routes. The minute starts with the application's first request. Further requests return HTTP 429 with a `Retry-After` header giving the seconds until the allowance resets. Requests with a missing or unknown key do not count. Requests refused for a missing permission do count. To change the allowance, set `integration.api.requests-per-minute` or the environment variable `INTEGRATION_API_REQUESTSPERMINUTE` to a whole number of at least 1 before starting the server. The allowance is counted in memory by each running instance.
+
+### WhatsApp and other providers
 
 To enable WhatsApp, set these variables **before starting the service**. This PowerShell example assumes you have set `WHATSAPP_TOKEN` in your environment to your provider's actual token.
 
@@ -68,6 +70,24 @@ mvn -f rest-api/pom.xml spring-boot:run
 
 The generic provider sends JSON fields `phone` and `message` with Bearer authentication. Configure other built-in AI and WhatsApp providers through the starter's `smart-integration` settings. For example, set `SMART_INTEGRATION_AI_PROVIDER=openai`, `SMART_INTEGRATION_AI_APIKEY`, and `SMART_INTEGRATION_AI_MODEL` together. [Application configuration](src/main/resources/application.yml) · [Starter settings](../README.md#spring-boot-starter)
 
+### Permissions
+
+By default an application may use every route. To limit one, list the operations it may use:
+
+```yaml
+integration:
+  api:
+    permissions:
+      support: [chat]
+      orders: [whatsapp]
+```
+
+`chat` covers `/api/v1/ai/chat`, and `whatsapp` covers `/api/v1/whatsapp/messages` and `/api/v1/whatsapp/templates`. An application without an entry keeps every operation. As an environment variable, use `INTEGRATION_API_PERMISSIONS_SUPPORT=chat` and separate several operations with commas. The service does not start if an entry names an unknown operation, lists none, or belongs to an application without a key. A request for an operation the application lacks returns HTTP 403 with a problem detail before its body is read, and nothing is sent to a provider.
+
+### Request size
+
+The service reads at most 131,072 bytes (128 KiB) of a request body under `/api/`. That fits the largest valid request, a template send with 20 values of 1,024 characters, even from a client that escapes every character as `\uXXXX`. A larger body returns HTTP 413 with a problem detail before it is parsed, whether the client declares its `Content-Length` or streams it in chunks. To change the limit, set `integration.api.max-request-bytes` or the environment variable `INTEGRATION_API_MAXREQUESTBYTES` to a whole number of at least 1 before starting the server. The limit also applies in the demo. It is checked before the key, so these requests do not count against the allowance.
+
 ## HTTP contract
 
 Send `Content-Type: application/json`. Every operation returns HTTP 200 on success.
@@ -78,21 +98,22 @@ Send `Content-Type: application/json`. Every operation returns HTTP 200 on succe
 | `/api/v1/whatsapp/messages` | `{"phone":"+201111111111","message":"Your order is ready."}` | `{"accepted":true,"providerStatusCode":200,"messageId":"wamid.HBgL..."}` |
 | `/api/v1/whatsapp/templates` | `{"phone":"+201111111111","template":"order_ready","language":"ar","values":["A-17"]}` | `{"accepted":true,"providerStatusCode":200,"messageId":"wamid.HBgL..."}` |
 
-Reuse the same session ID for follow-up messages in one conversation. Use a distinct ID per conversation (1–128 characters). A chat `message` may contain up to 8,000 characters. History is held in memory by each running instance. For WhatsApp, `phone` must be in international format: a plus sign followed by 7 to 15 digits with no spaces, such as `+201111111111`. Its `message` may contain up to 4,096 characters. `accepted` indicates the provider accepted the request. Delivery to the handset is a separate event. `messageId` is the provider's ID for the accepted message, for matching its delivery reports. Meta Cloud, WaSenderAPI, and UltraMsg return one. The field is absent when the provider returns none, as with `generic`.
+Reuse the same session ID for follow-up messages in one conversation. Use a distinct ID per conversation (1–128 characters). A chat `message` may contain up to 8,000 characters. History is held in memory by each running instance, up to 1,000 conversations per application. A conversation idle for 30 minutes expires, and when an application reaches the limit its longest-idle conversation is dropped. For WhatsApp, `phone` must be in international format: a plus sign followed by 7 to 15 digits with no spaces, such as `+201111111111`. Its `message` may contain up to 4,096 characters. `accepted` indicates the provider accepted the request. Delivery to the handset is a separate event. `messageId` is the provider's ID for the accepted message, for matching its delivery reports. Meta Cloud, WaSenderAPI, and UltraMsg return one. The field is absent when the provider returns none, as with `generic`.
 
 Meta accepts free-form text only within 24 hours of the customer's last message. To notify a customer outside that window, send an approved template through `/api/v1/whatsapp/templates`. This route needs `WHATSAPP_PROVIDER=meta_cloud`. With any other provider it returns HTTP 501 and sends nothing. `template` is the registered template name (lowercase letters, digits, and underscores) and `language` its registered language code, such as `ar` or `en_US`. The optional `values` fill the body placeholders in order: up to 20 values of up to 1,024 characters each. Header and button variables are not supported.
 
-Invalid, blank, or oversized fields return HTTP 400 before any provider is called. Provider failures return 502 with a generic problem detail. Calling an unconfigured service returns 503. Provider credentials belong in server configuration and are never required in client payloads.
+Invalid, blank, or oversized fields return HTTP 400 before any provider is called. A body over the [size limit](#request-size) returns 413, and an operation the application is not [permitted](#permissions) returns 403. Provider failures return 502 with a generic problem detail. Calling an unconfigured service returns 503. Provider credentials belong in server configuration and are never required in client payloads.
 
 ### Audit log
 
-The `smart.integration.audit` logger writes one INFO line for each chat request, WhatsApp send, and template send that reaches a provider, and one WARN line when an application first exceeds its allowance in a minute. Each line names the application ID. It never contains message text, template values, session IDs, or keys, and it shows only the last four digits of the recipient:
+The `smart.integration.audit` logger writes one INFO line for each chat request, WhatsApp send, and template send that reaches a provider, one WARN line when an application first exceeds its allowance in a minute, and one WARN line for each request refused for a missing permission. Each line names the application ID. It never contains message text, template values, session IDs, or keys, and it shows only the last four digits of the recipient:
 
 ```text
 whatsapp app=orders to=***1111 chars=20 accepted=true providerStatus=202
 whatsapp-template app=orders to=***1111 template=order_ready values=1 accepted=true providerStatus=200
 chat app=support chars=24 outcome=ok
 rate-limited app=orders retryAfterSeconds=42
+forbidden app=support operation=whatsapp
 ```
 
 ## Python 3
@@ -148,7 +169,7 @@ mvn -f rest-api/pom.xml verify
 java -jar rest-api/target/smart-integration-rest-api-1.0.0-beta.4.jar
 ```
 
-The tests start the REST API on a random port and call it over HTTP. Local mock gateways exercise chat history, WhatsApp acceptance, template sends, validation, request allowances, audit lines, and error responses without sending real messages or requiring provider accounts.
+The tests start the REST API on a random port and call it over HTTP. Local mock gateways exercise chat history and its separation between applications, WhatsApp acceptance, template sends, validation, permissions, request size and rate limits, audit lines, and error responses without sending real messages or requiring provider accounts.
 
 ## Release
 

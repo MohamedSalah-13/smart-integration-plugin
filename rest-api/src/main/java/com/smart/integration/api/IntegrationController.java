@@ -18,6 +18,7 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Optional;
 
 @RestController
 @RequestMapping("/api/v1")
@@ -33,10 +34,14 @@ class IntegrationController {
     /** Records which application used which operation. Lines never contain message text or full phone numbers. */
     static final Logger AUDIT = LoggerFactory.getLogger("smart.integration.audit");
 
+    /** Sends WhatsApp messages. It also answers chat in the demo profile, which has no applications. */
     private final SmartIntegrationClient client;
+    /** Absent in the demo profile. */
+    private final Optional<ApplicationChatClients> applicationClients;
 
-    IntegrationController(SmartIntegrationClient client) {
+    IntegrationController(SmartIntegrationClient client, Optional<ApplicationChatClients> applicationClients) {
         this.client = client;
+        this.applicationClients = applicationClients;
     }
 
     record ChatRequest(@NotBlank @Size(max = 128) String sessionId,
@@ -57,15 +62,14 @@ class IntegrationController {
     record SendReceipt(boolean accepted, int providerStatusCode,
                        @JsonInclude(JsonInclude.Include.NON_NULL) String messageId) {}
 
+    @RequiresOperation(Operation.CHAT)
     @PostMapping(path = "/ai/chat", consumes = MediaType.APPLICATION_JSON_VALUE)
     ChatReply chat(@Valid @RequestBody ChatRequest request,
                    @RequestAttribute(value = ApplicationAuthentication.APP_ID, required = false) String app)
             throws AIServiceException {
-        // Application IDs cannot contain ':'. The demo uses its own in-memory client.
-        String session = app == null ? request.sessionId() : app + ":" + request.sessionId();
         int chars = request.message().length();
         try {
-            String reply = client.askAI(session, request.message());
+            String reply = chatClient(app).askAI(request.sessionId(), request.message());
             AUDIT.info("chat app={} chars={} outcome=ok", caller(app), chars);
             return new ChatReply(reply);
         } catch (AIServiceException e) {
@@ -74,6 +78,16 @@ class IntegrationController {
         }
     }
 
+    /**
+     * Each application's session IDs live in its own client, so they need no application prefix. Outside the demo
+     * profile every request reaching here is authenticated; a missing application ID fails rather than falling
+     * back to the shared client.
+     */
+    private SmartIntegrationClient chatClient(String app) {
+        return applicationClients.map(clients -> clients.forApplication(app)).orElse(client);
+    }
+
+    @RequiresOperation(Operation.WHATSAPP)
     @PostMapping(path = "/whatsapp/messages", consumes = MediaType.APPLICATION_JSON_VALUE)
     SendReceipt send(@Valid @RequestBody WhatsAppRequest request,
                      @RequestAttribute(value = ApplicationAuthentication.APP_ID, required = false) String app) {
@@ -83,6 +97,7 @@ class IntegrationController {
         return receipt(result);
     }
 
+    @RequiresOperation(Operation.WHATSAPP)
     @PostMapping(path = "/whatsapp/templates", consumes = MediaType.APPLICATION_JSON_VALUE)
     SendReceipt sendTemplate(@Valid @RequestBody TemplateRequest request,
                              @RequestAttribute(value = ApplicationAuthentication.APP_ID, required = false) String app) {
