@@ -18,7 +18,7 @@ The library is built with Java 21 and Maven. [CHANGELOG.md](CHANGELOG.md) lists 
 ## Requirements
 
 - Java 21+
-- Maven or Gradle to consume the library. To build it or run the examples, use the Maven wrapper in the repository root (`./mvnw`, or `mvnw.cmd` on Windows), which downloads Maven 3.9.16 on first use. An installed Maven 3.6+ also works.
+- Maven or Gradle to consume the library. To build it or run the examples, use the Maven wrapper in the repository root (`./mvnw`, or `mvnw.cmd` on Windows), which downloads Maven 3.10.2 on first use. An installed Maven 3.9 or later also works.
 
 ## Installation
 
