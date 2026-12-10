@@ -177,8 +177,7 @@ final class BuiltInChatProvider implements ChatProvider {
         }
         requestBody.add("contents", contents);
 
-        // الباگ الأصلي: كان بيتجاهل رسالة الـ system تمامًا مع Gemini (لأنه كان بيعمل continue
-        // وميحطّهاش في أي مكان). الصح إنها تتبعت كـ systemInstruction منفصل.
+        // Gemini takes the system prompt as a separate systemInstruction, not as a message in contents.
         chat.messages().stream()
                 .filter(m -> "system".equals(m.role()))
                 .findFirst()

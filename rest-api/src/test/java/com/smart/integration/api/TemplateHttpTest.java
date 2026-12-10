@@ -14,6 +14,7 @@ import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -146,6 +147,54 @@ class TemplateHttpTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_GATEWAY);
         assertThat(response.getBody()).contains("Provider request failed").doesNotContain("private", "132001", "meta-test-token");
+    }
+
+    /**
+     * The largest request that passes validation, as a client that escapes non-ASCII sends it: every value holds
+     * 512 surrogate pairs, the 1,024 UTF-16 chars allowed, written as 12-byte \\uXXXX\\uXXXX escapes.
+     */
+    @Test
+    void largestValidRequestFitsTheDefaultBodyLimit() throws Exception {
+        String pair = "\\uD83D\\uDE00";
+        String largest = largestTemplateRequest(pair.repeat(IntegrationController.MAX_TEMPLATE_VALUE_CHARS / 2));
+        assertThat(largest.length()).isGreaterThan(123_000).isLessThanOrEqualTo(RequestSizeLimit.DEFAULT_MAX_REQUEST_BYTES);
+
+        var accepted = http.postForEntity("/api/v1/whatsapp/templates", rawJson(largest), JsonNode.class);
+        assertThat(accepted.getStatusCode()).isEqualTo(HttpStatus.OK);
+        var parameters = lastSend.get().path("template").path("components").get(0).path("parameters");
+        assertThat(parameters).hasSize(IntegrationController.MAX_TEMPLATE_VALUES);
+        assertThat(parameters.get(0).path("text").asText()).isEqualTo("😀".repeat(512));
+
+        // One more pair in a value fails validation, so no valid request is larger.
+        String tooLong = largestTemplateRequest(pair.repeat(IntegrationController.MAX_TEMPLATE_VALUE_CHARS / 2 + 1));
+        assertThat(http.postForEntity("/api/v1/whatsapp/templates", rawJson(tooLong), String.class).getStatusCode())
+                .isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
+    void bodyOverTheDefaultLimitIsRefusedBeforeValidation() {
+        int before = sends.get();
+        String prefix = "{\"phone\":\"+201234567890\",\"template\":\"order_ready\",\"language\":\"ar\",\"values\":[\"";
+        String suffix = "\"]}";
+        String body = prefix + "a".repeat(RequestSizeLimit.DEFAULT_MAX_REQUEST_BYTES + 1 - prefix.length() - suffix.length()) + suffix;
+
+        var response = http.postForEntity("/api/v1/whatsapp/templates", rawJson(body), String.class);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.PAYLOAD_TOO_LARGE);
+        assertThat(response.getBody()).contains("The request body exceeds 131072 bytes.");
+        assertThat(sends.get()).isEqualTo(before);
+    }
+
+    private static String largestTemplateRequest(String value) {
+        String values = String.join(",", Collections.nCopies(IntegrationController.MAX_TEMPLATE_VALUES, "\"" + value + "\""));
+        return "{\"phone\":\"+123456789012345\",\"template\":\"%s\",\"language\":\"abc_DEFG\",\"values\":[%s]}"
+                .formatted("a".repeat(512), values);
+    }
+
+    private static HttpEntity<String> rawJson(String body) {
+        var headers = new HttpHeaders();
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        headers.set("X-API-Key", "orders-template-key");
+        return new HttpEntity<>(body, headers);
     }
 
     private static Map<String, Object> with(Map<String, Object> base, String field, Object value) {

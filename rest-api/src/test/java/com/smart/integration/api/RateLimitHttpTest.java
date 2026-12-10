@@ -20,7 +20,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "integration.api.requests-per-minute=2",
         "integration.api.keys.orders=orders-limit-key",
-        "integration.api.keys.support=support-limit-key"})
+        "integration.api.keys.support=support-limit-key",
+        "integration.api.keys.reports=reports-limit-key",
+        "integration.api.permissions.reports=chat"})
 @ExtendWith(OutputCaptureExtension.class)
 class RateLimitHttpTest {
     @Autowired TestRestTemplate http;
@@ -42,6 +44,16 @@ class RateLimitHttpTest {
 
         assertThat(output.getOut()).containsOnlyOnce("rate-limited app=orders")
                 .doesNotContain("rate-limited app=support", "limit-key");
+    }
+
+    @Test
+    void refusedOperationsCountAgainstTheAllowance(CapturedOutput output) {
+        assertThat(send("reports-limit-key").getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(send("reports-limit-key").getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(send("reports-limit-key").getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS);
+
+        assertThat(output.getOut().split("forbidden app=reports operation=whatsapp", -1)).hasSize(2 + 1);
+        assertThat(output.getOut()).containsOnlyOnce("rate-limited app=reports");
     }
 
     private ResponseEntity<String> send(String key) {
