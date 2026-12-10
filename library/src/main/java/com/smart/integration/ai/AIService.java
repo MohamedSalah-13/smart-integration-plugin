@@ -43,13 +43,27 @@ public class AIService {
 
     public AIService(AIProvider provider, String apiKey, String systemPrompt, String model,
                      URI endpoint, Duration timeout) {
-        this(provider, apiKey, systemPrompt, model, endpoint, timeout, new ConversationSessions());
+        this(provider, apiKey, systemPrompt, model, endpoint, timeout, null);
+    }
+
+    /**
+     * Creates a service for a built-in provider with a limit on the tokens one reply may generate.
+     *
+     * @param maxTokens the most tokens one reply may generate, including a reasoning model's reasoning tokens,
+     *                  or null for the provider's default. OpenAI, Groq, and Anthropic then receive 1000,
+     *                  and Gemini and Ollama apply their own limit.
+     * @throws IllegalArgumentException if {@code maxTokens} is less than 1
+     */
+    public AIService(AIProvider provider, String apiKey, String systemPrompt, String model,
+                     URI endpoint, Duration timeout, Integer maxTokens) {
+        this(provider, apiKey, systemPrompt, model, endpoint, timeout, maxTokens, new ConversationSessions());
     }
 
     AIService(AIProvider provider, String apiKey, String systemPrompt, String model,
-              URI endpoint, Duration timeout, ConversationSessions sessions) {
+              URI endpoint, Duration timeout, Integer maxTokens, ConversationSessions sessions) {
         if (provider == null) throw new IllegalArgumentException("AIProvider must not be null");
-        this.provider = new BuiltInChatProvider(provider, apiKey);
+        if (maxTokens != null && maxTokens < 1) throw new IllegalArgumentException("maxTokens must be positive");
+        this.provider = new BuiltInChatProvider(provider, apiKey, maxTokens);
         this.providerName = provider.name();
         this.missingApiKey = provider != AIProvider.LOCAL && (apiKey == null || apiKey.isBlank());
         this.systemPrompt = systemPrompt;
