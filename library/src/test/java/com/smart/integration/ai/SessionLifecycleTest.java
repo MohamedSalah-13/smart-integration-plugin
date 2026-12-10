@@ -20,7 +20,7 @@ class SessionLifecycleTest {
 
     private AIService service(MockHttpServer mock, int capacity) {
         var sessions = new ConversationSessions(capacity, idleTimeout, now::get);
-        return new AIService(AIProvider.OPENAI, "key", null, null, mock.endpoint(), null, sessions);
+        return new AIService(AIProvider.OPENAI, "key", null, null, mock.endpoint(), null, null, sessions);
     }
 
     // The mock replies with the number of messages it saw, including the current question.

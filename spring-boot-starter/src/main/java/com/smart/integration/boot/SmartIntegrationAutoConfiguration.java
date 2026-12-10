@@ -31,6 +31,10 @@ public class SmartIntegrationAutoConfiguration {
                 require(ai.timeout().isPositive(), "ai.timeout");
                 builder.withAITimeout(ai.timeout());
             }
+            if (ai.maxTokens() != null) {
+                require(ai.maxTokens() > 0, "ai.max-tokens");
+                builder.withAIMaxTokens(ai.maxTokens());
+            }
             if (ai.systemPrompt() != null) builder.withSystemPrompt(ai.systemPrompt());
         }
 

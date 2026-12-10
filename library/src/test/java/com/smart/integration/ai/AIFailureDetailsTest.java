@@ -82,8 +82,35 @@ class AIFailureDetailsTest {
             "ANTHROPIC     | {\"content\":[]}",
             "LOCAL         | {\"done\":true}",
             "LOCAL         | not json",
-            "LOCAL         | ''"})
+            "LOCAL         | ''",
+            "OPENAI        | {\"choices\":[{\"message\":{\"content\":\"\"},\"finish_reason\":\"stop\"}]}",
+            "ANTHROPIC     | {\"content\":[{\"type\":\"text\",\"text\":\" \"}],\"stop_reason\":\"end_turn\"}"})
     void okResponseWithoutReplyTextFailsClearlyAndLeavesHistoryUntouched(AIProvider provider, String body) throws Exception {
+        AIServiceException failure = failsOnceThenAnswers(provider, body);
+
+        assertFalse(failure.getMessage().contains("output token limit"), failure.getMessage());
+    }
+
+    /** A reasoning model can spend the whole output token limit before it writes any text. */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "OPENAI        | {\"choices\":[{\"message\":{\"content\":\"\"},\"finish_reason\":\"length\"}]}",
+            "OPENAI        | {\"choices\":[{\"message\":{\"content\":null},\"finish_reason\":\"length\"}]}",
+            "GROQ          | {\"choices\":[{\"message\":{\"content\":\" \",\"reasoning\":\"r\"},\"finish_reason\":\"length\"}]}",
+            "GOOGLE_GEMINI | {\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"\"}],\"role\":\"model\"},\"finishReason\":\"MAX_TOKENS\"}]}",
+            "GOOGLE_GEMINI | {\"candidates\":[{\"content\":{\"role\":\"model\"},\"finishReason\":\"MAX_TOKENS\"}]}",
+            "GOOGLE_GEMINI | {\"candidates\":[{\"content\":{\"role\":\"model\"},\"finishReason\":\"CONTINUATION\",\"continuationToken\":\"c\"}]}",
+            "ANTHROPIC     | {\"content\":[{\"type\":\"thinking\",\"thinking\":\"\",\"signature\":\"s\"}],\"stop_reason\":\"max_tokens\"}",
+            "LOCAL         | {\"message\":{\"role\":\"assistant\",\"content\":\"\",\"thinking\":\"p\"},\"done\":true,\"done_reason\":\"length\"}"})
+    void replyCutOffBeforeAnyTextFailsAndNamesTheLimit(AIProvider provider, String body) throws Exception {
+        AIServiceException failure = failsOnceThenAnswers(provider, body);
+
+        assertTrue(failure.getMessage().contains("without reply text because it reached the output token limit"),
+                failure.getMessage());
+    }
+
+    /** Checks the failure for {@code body}, then that a successful retry does not resend the failed question. */
+    private static AIServiceException failsOnceThenAnswers(AIProvider provider, String body) throws Exception {
         AtomicReference<String> response = new AtomicReference<>(body);
         AtomicReference<String> lastRequest = new AtomicReference<>();
         try (MockHttpServer mock = MockHttpServer.start(exchange -> {
@@ -98,16 +125,12 @@ class AIFailureDetailsTest {
             assertFalse(failure.isRetryable());
             assertTrue(failure.getMessage().contains("without reply text"), failure.getMessage());
 
-            response.set(switch (provider) {
-                case OPENAI, GROQ -> "{\"choices\":[{\"message\":{\"content\":\"ok\"}}]}";
-                case GOOGLE_GEMINI -> "{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"ok\"}]}}]}";
-                case ANTHROPIC -> "{\"content\":[{\"type\":\"text\",\"text\":\"ok\"}]}";
-                case LOCAL -> "{\"message\":{\"content\":\"ok\"}}";
-            });
+            response.set(MaxTokensTest.okReply(provider));
             assertEquals("ok", service.sendMessage("s", "second"));
             String conversationKey = provider == AIProvider.GOOGLE_GEMINI ? "contents" : "messages";
             assertEquals(1, JsonParser.parseString(lastRequest.get()).getAsJsonObject().getAsJsonArray(conversationKey).size(),
                     "the failed question must not be resent as history");
+            return failure;
         }
     }
 

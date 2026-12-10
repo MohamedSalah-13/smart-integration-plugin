@@ -64,6 +64,7 @@ import com.smart.integration.whatsapp.WhatsAppProvider;
 SmartIntegrationClient client = new SmartIntegrationClient.Builder()
         .withAI(AIProvider.OPENAI, System.getenv("OPENAI_API_KEY"))
         .withAIModel("gpt-4o-mini")               // اختياري، لكن موصى به (راجع ملاحظة الموديلات تحت)
+        .withAIMaxTokens(1000)                    // اختياري: أقصى عدد توكنز للرد الواحد (من 1.4.0)
         .withSystemPrompt("أنت مساعد ذكي. أجب باختصار.")
         .withWhatsApp(WhatsAppProvider.ULTRAMSG,
                 "https://api.ultramsg.com/instanceXXXX/messages/chat",
@@ -127,6 +128,7 @@ smart-integration:
     api-key: ${OPENAI_API_KEY:}
     model: gpt-4o-mini
     system-prompt: Write a short customer notification.
+    max-tokens: 1000 # من 1.4.0
     timeout: 30s
   whatsapp:
     provider: generic
@@ -135,7 +137,7 @@ smart-integration:
     timeout: 5s
 ```
 
-لو بتستخدم خدمة واحدة، احذف قسم الخدمة التانية. تقدر تضيف `endpoint` كامل للـAI، ومع `provider: local` يشتغل Ollama من غير API key. واتساب يحتاج رابط الإرسال الكامل والتوكن. Spring Boot بيجهّز `SmartIntegrationClient` للحقن في الـconstructor. لو التطبيق عرّف Bean من النوع نفسه، بيستخدمه.
+لو بتستخدم خدمة واحدة، احذف قسم الخدمة التانية. تقدر تضيف `endpoint` كامل للـAI، ومن 1.4.0 حد اختياري `max-tokens` لازم يكون رقم موجب، ومع `provider: local` يشتغل Ollama من غير API key. واتساب يحتاج رابط الإرسال الكامل والتوكن. Spring Boot بيجهّز `SmartIntegrationClient` للحقن في الـconstructor. لو التطبيق عرّف Bean من النوع نفسه، بيستخدمه.
 
 ![عند جاهزية الطلب يصيغ مزوّد AI الإشعار ويرسله مزوّد واتساب](docs/images/order-notifications-flow.png)
 
@@ -160,7 +162,7 @@ var client = new SmartIntegrationClient.Builder()
         .build();
 ```
 
-- **AI** — نفّذ `ChatProvider.reply(ChatRequest)`. الطلب فيه الموديل ونسخة للقراءة من الرسائل بالترتيب، والمكتبة بتدير تاريخ الجلسة. استخدم `request.newHttpRequest()` للحصول على طلب HTTP بالرابط والمهلة المحدّدين، ثم أضف ترويسات المصادقة وصيغة البيانات الخاصة بخدمتك. لو بتستخدم SDK مختلف، مرّر له `endpoint()` و`timeout()`. لو التطبيق ما حدّدش موديل، المزوّد المخصّص بيستقبل `null` ويقدر يختار الموديل الافتراضي.
+- **AI** — نفّذ `ChatProvider.reply(ChatRequest)`. الطلب فيه الموديل ونسخة للقراءة من الرسائل بالترتيب، والمكتبة بتدير تاريخ الجلسة. استخدم `request.newHttpRequest()` للحصول على طلب HTTP بالرابط والمهلة المحدّدين، ثم أضف ترويسات المصادقة وصيغة البيانات الخاصة بخدمتك. لو بتستخدم SDK مختلف، مرّر له `endpoint()` و`timeout()`. لو التطبيق ما حدّدش موديل، المزوّد المخصّص بيستقبل `null` ويقدر يختار الموديل الافتراضي. وهو كمان بيحدد حد الرد بنفسه، فمن 1.4.0 `build()` بترفض `withAIMaxTokens` مع `withAIProvider`.
 - **واتساب** — نفّذ `WhatsAppSender` لو الخدمة ليها بروتوكول خاص، أو ورّث من `AbstractJsonWhatsAppSender` وخصّص `buildPayload` لو بتستخدم JSON وBearer. الـBuilder بينادي دالة الإنشاء مرة لكل عميل وبيمرّر لها المهلة. الـsender المخصّص مسؤول عن تطبيقها. المثال بيمرّرها إلى `super(timeout)`. خصّص `extractMessageId` عشان ترجّع معرّف الرسالة من رد JSON بتاع خدمتك، و`sendTemplate` لو خدمتك بتدعم رسائل القوالب.
 
 تقدر تغيّر إعدادات مزوّد مدمج بنفس الطريقة. مثلًا لتشغيل Ollama على خادم الشبكة الداخلية:
@@ -185,21 +187,25 @@ Maven بينزّل المكتبة المنشورة من Central عند أول ت
 
 ## مزودو الذكاء الاصطناعي (`AIProvider`)
 
-| القيمة | الوصف | مفتاح مطلوب؟ |
-|---|---|---|
-| `OPENAI` | OpenAI Chat Completions | نعم |
-| `GOOGLE_GEMINI` | Google Gemini | نعم |
-| `ANTHROPIC` | Anthropic Claude | نعم |
-| `GROQ` | Groq (نفس شكل OpenAI) | نعم |
-| `LOCAL` | Ollama محلي (`localhost:11434`) | لأ |
+| القيمة | الوصف | مفتاح مطلوب؟ | حقل حد الرد (من 1.4.0) | الحد لو ما اتحددش |
+|---|---|---|---|---|
+| `OPENAI` | OpenAI Chat Completions | نعم | `max_completion_tokens` | 1000 |
+| `GOOGLE_GEMINI` | Google Gemini | نعم | `generationConfig.maxOutputTokens` | حد الموديل نفسه |
+| `ANTHROPIC` | Anthropic Claude | نعم | `max_tokens` | 1000 |
+| `GROQ` | Groq (نفس شكل OpenAI) | نعم | `max_completion_tokens` | 1000 |
+| `LOCAL` | Ollama محلي (`localhost:11434`) | لأ | `options.num_predict` | افتراضي Ollama: مفيش حد، إلا لو الموديل محدد `num_predict` |
 
 **ملاحظة مهمة**: الموديلات الافتراضية في `AIProvider` (زي `gpt-4o-mini`) بتتقادم أو تتوقف بمرور الوقت من جهة المزوّد. يُفضّل دايمًا تحديد موديل صريح عن طريق `withAIModel(...)` بدل الاعتماد على القيمة الافتراضية على المدى الطويل.
+
+من 1.4.0، `withAIMaxTokens(...)`، أو `max-tokens` في الـstarter، بيحدد أقصى عدد توكنز ممكن الرد الواحد يولّده، والمزوّد بيستقبله في الحقل اللي في الجدول. لازم يكون رقم موجب. مع موديلات الاستدلال (reasoning) الحد بيشمل التوكنز اللي الموديل بيصرفها في التفكير، فالموديلات دي محتاجة حد أعلى بكتير، والحد الكبير ممكن يحتاج مهلة أطول بـ`withAITimeout(...)`. لو الحد خلص قبل ما الموديل يكتب أي نص، `askAI` بترمي `AIServiceException` بتقول إن حد التوكنز خلص. ولو الرد اتقطع بعد جزء من النص، بيرجع زي ما هو والمكتبة بتسجّل تحذير من غير نص الرد.
+
+من 1.4.0، لو وجّهت `OPENAI` لسيرفر متوافق مع OpenAI عن طريق `withAIEndpoint(...)`، السيرفر لازم يقبل `max_completion_tokens`. الـendpoint `/v1` في Ollama بيتجاهله، فاستخدم `AIProvider.LOCAL` مع `/api/chat` لـOllama، أو `ChatProvider` مخصّص لسيرفر محتاج حقل تاني.
 
 كل جلسة بتحتفظ بآخر 10 أسئلة وإجاباتها المكتملة. الطلب التالي بيشمل التاريخ ده، ورسالة النظام لو موجودة، والسؤال الجديد. الطلب الفاشل بيسيب التاريخ زي ما هو. الحد محسوب بعدد الرسائل، وحجم النص بالتوكنز بيعتمد على محتواها والموديل.
 
 كل عميل بيحتفظ بحد أقصى 1000 جلسة في الذاكرة. الجلسة بتنتهي بعد 30 دقيقة من الخمول، والتنظيف بيحصل عند طلب المحادثة التالي. عند امتلاء السعة بتخرج أقدم جلسة خاملة. لو كل الجلسات مشغولة، فتح جلسة جديدة بيرجع `AIServiceException` ويمكن إعادة المحاولة لاحقًا. الإرسال والمسح لنفس الجلسة بيتموا بالتتابع.
 
-لما طلب المحادثة يفشل، `askAI` بترمي `AIServiceException`. `statusCode()` بترجّع كود HTTP اللي رجّعه المزوّد، زي 401 لمفتاح مرفوض أو 429 لتجاوز حد الطلبات. بترجّع `AIServiceException.NO_STATUS` لو مفيش رد وصل أصلًا. `isRetryable()` بتكون `true` مع الأكواد 408 و429 و5xx، ومع انتهاء المهلة وأعطال الشبكة، ولما كل الجلسات تكون مشغولة. لو المزوّد رد بـHTTP 200 من غير نص رد، مثلًا لأنه حجب السؤال، الطلب بيفشل بكود 200 وإعادة المحاولة مش هتفيد.
+لما طلب المحادثة يفشل، `askAI` بترمي `AIServiceException`. `statusCode()` بترجّع كود HTTP اللي رجّعه المزوّد، زي 401 لمفتاح مرفوض أو 429 لتجاوز حد الطلبات. بترجّع `AIServiceException.NO_STATUS` لو مفيش رد وصل أصلًا. `isRetryable()` بتكون `true` مع الأكواد 408 و429 و5xx، ومع انتهاء المهلة وأعطال الشبكة، ولما كل الجلسات تكون مشغولة. لو المزوّد رد بـHTTP 200 من غير نص رد، مثلًا لأنه حجب السؤال أو صرف حد التوكنز كله قبل ما يكتب، الطلب بيفشل بكود 200 وإعادة المحاولة مش هتفيد.
 
 ```java
 try {

@@ -64,6 +64,7 @@ import com.smart.integration.whatsapp.WhatsAppProvider;
 SmartIntegrationClient client = new SmartIntegrationClient.Builder()
         .withAI(AIProvider.OPENAI, System.getenv("OPENAI_API_KEY"))
         .withAIModel("gpt-4o-mini") // Optional model override
+        .withAIMaxTokens(1000) // Optional limit on tokens per reply (1.4.0 and later)
         .withSystemPrompt("You are a helpful assistant. Keep replies short.")
         .withWhatsApp(WhatsAppProvider.ULTRAMSG,
                 "https://api.ultramsg.com/instanceXXXX/messages/chat",
@@ -127,6 +128,7 @@ smart-integration:
     api-key: ${OPENAI_API_KEY:}
     model: gpt-4o-mini
     system-prompt: Write a short customer notification.
+    max-tokens: 1000 # 1.4.0 and later
     timeout: 30s
   whatsapp:
     provider: generic
@@ -135,7 +137,7 @@ smart-integration:
     timeout: 5s
 ```
 
-Omit either section if your application only uses one service. AI accepts an optional full `endpoint` override. With `provider: local`, Ollama can run without an API key. WhatsApp requires the full send endpoint and token. Spring Boot creates a `SmartIntegrationClient` bean for constructor injection. An application-defined bean of the same type takes precedence.
+Omit either section if your application only uses one service. AI accepts an optional full `endpoint` override and, from 1.4.0, an optional positive `max-tokens` limit. With `provider: local`, Ollama can run without an API key. WhatsApp requires the full send endpoint and token. Spring Boot creates a `SmartIntegrationClient` bean for constructor injection. An application-defined bean of the same type takes precedence.
 
 ![A ready order goes through the AI provider and then the WhatsApp provider](docs/images/order-notifications-flow.png)
 
@@ -160,7 +162,7 @@ var client = new SmartIntegrationClient.Builder()
         .build();
 ```
 
-- **AI**. Implement `ChatProvider.reply(ChatRequest)`. The request contains the model and a read-only, ordered list of messages. The library manages session history. Use `request.newHttpRequest()` to apply the configured endpoint and timeout, then add the authentication headers and payload your service expects. If you use another SDK, pass it `endpoint()` and `timeout()`. A custom provider receives a null model when the application leaves it unspecified and can supply its own default.
+- **AI**. Implement `ChatProvider.reply(ChatRequest)`. The request contains the model and a read-only, ordered list of messages. The library manages session history. Use `request.newHttpRequest()` to apply the configured endpoint and timeout, then add the authentication headers and payload your service expects. If you use another SDK, pass it `endpoint()` and `timeout()`. A custom provider receives a null model when the application leaves it unspecified and can supply its own default. It also sets its own reply limit: from 1.4.0, `build()` rejects `withAIMaxTokens` combined with `withAIProvider`.
 - **WhatsApp**. Implement `WhatsAppSender` for a custom protocol. For a JSON gateway with Bearer authentication, extend `AbstractJsonWhatsAppSender` and override `buildPayload`. The builder calls the sender factory once per client and passes it the request timeout. The sender must apply that timeout, as the example does with `super(timeout)`. Override `extractMessageId` to return your gateway's message ID from its JSON response, and `sendTemplate` if your gateway has template messages.
 
 You can also configure built-in providers. For example, connect to an Ollama server on your internal network with the following settings.
@@ -185,21 +187,25 @@ Maven downloads the published library from Central on the first run. The [consum
 
 ## AI providers (`AIProvider`)
 
-| Value | Service | API key required? |
-|---|---|---|
-| `OPENAI` | OpenAI Chat Completions | Yes |
-| `GOOGLE_GEMINI` | Google Gemini | Yes |
-| `ANTHROPIC` | Anthropic Claude | Yes |
-| `GROQ` | Groq's OpenAI-compatible API | Yes |
-| `LOCAL` | Local Ollama instance (`localhost:11434`) | No |
+| Value | Service | API key required? | Reply limit field (1.4.0 and later) | Limit when unset |
+|---|---|---|---|---|
+| `OPENAI` | OpenAI Chat Completions | Yes | `max_completion_tokens` | 1000 |
+| `GOOGLE_GEMINI` | Google Gemini | Yes | `generationConfig.maxOutputTokens` | The model's own limit |
+| `ANTHROPIC` | Anthropic Claude | Yes | `max_tokens` | 1000 |
+| `GROQ` | Groq's OpenAI-compatible API | Yes | `max_completion_tokens` | 1000 |
+| `LOCAL` | Local Ollama instance (`localhost:11434`) | No | `options.num_predict` | Ollama's default: none, unless the model sets `num_predict` |
 
 Providers may retire default models over time. Use `withAIModel(...)` to select a model supported by your provider.
+
+From 1.4.0, `withAIMaxTokens(...)`, or `max-tokens` in the starter, sets the most tokens one reply may generate. The provider receives it in the field shown above. The value must be positive. For reasoning models it includes the tokens the model spends reasoning, so these models need a much higher limit, and large limits may also need a longer `withAITimeout(...)`. If the limit runs out before the model writes any text, `askAI` throws `AIServiceException` saying the output token limit was reached. A reply cut off after some text is returned, and the library logs a warning without the reply text.
+
+From 1.4.0, an OpenAI-compatible server set with `withAIEndpoint(...)` must accept `max_completion_tokens`. Ollama's `/v1` endpoint ignores it, so use `AIProvider.LOCAL` with `/api/chat` for Ollama, or a custom `ChatProvider` for a server that needs another field.
 
 Each session retains the last 10 completed question-and-answer pairs. The next request includes those turns, the optional system prompt, and the new question. Failed requests leave the history intact. Token usage depends on the model and the length of the messages.
 
 Each client holds up to 1,000 sessions in memory. A session expires after 30 minutes of inactivity. Cleanup runs on the next chat request. At capacity, the client evicts the oldest idle session. If every session is busy, opening a new one throws `AIServiceException` and the caller can retry later. Sending a message and clearing history are serialized within each session.
 
-When a chat request fails, `askAI` throws `AIServiceException`. `statusCode()` returns the provider's HTTP status, such as 401 for a rejected key or 429 for a rate limit. It returns `AIServiceException.NO_STATUS` when no response arrived. `isRetryable()` is true for statuses 408, 429, and 5xx, for timeouts and network failures, and when every session slot is busy. A provider that answers HTTP 200 without reply text, for example because it blocked the prompt, fails with status 200 and is not retryable.
+When a chat request fails, `askAI` throws `AIServiceException`. `statusCode()` returns the provider's HTTP status, such as 401 for a rejected key or 429 for a rate limit. It returns `AIServiceException.NO_STATUS` when no response arrived. `isRetryable()` is true for statuses 408, 429, and 5xx, for timeouts and network failures, and when every session slot is busy. A provider that answers HTTP 200 without reply text, for example because it blocked the prompt or used its whole output token limit before writing, fails with status 200 and is not retryable.
 
 ```java
 try {

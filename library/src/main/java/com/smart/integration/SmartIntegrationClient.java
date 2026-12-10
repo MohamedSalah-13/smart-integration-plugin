@@ -107,6 +107,7 @@ public class SmartIntegrationClient {
         private Duration aiTimeout;
         private String aiApiKey;
         private String aiModel;
+        private Integer aiMaxTokens;
         private String aiSystemPrompt = "أنت مساعد ذكي. أجب باختصار."; // قيمة افتراضية
 
         public Builder withWhatsApp(WhatsAppProvider provider, String apiUrl, String apiToken) {
@@ -181,15 +182,39 @@ public class SmartIntegrationClient {
         private AIService createAIService() {
             if (customAI != null) {
                 if (aiEndpoint == null) throw new IllegalStateException("A custom AI provider requires withAIEndpoint");
+                if (aiMaxTokens != null) {
+                    throw new IllegalStateException(
+                            "withAIMaxTokens applies only to built-in AI providers; set the limit in your ChatProvider");
+                }
                 return new AIService(customAI, aiSystemPrompt, aiModel, aiEndpoint, aiTimeout);
             }
             return aiProvider == null ? null
-                    : new AIService(aiProvider, aiApiKey, aiSystemPrompt, aiModel, aiEndpoint, aiTimeout);
+                    : new AIService(aiProvider, aiApiKey, aiSystemPrompt, aiModel, aiEndpoint, aiTimeout, aiMaxTokens);
         }
 
         /** اختياري: يحدد موديل مختلف عن الافتراضي الخاص بالـ provider (موصى به). */
         public Builder withAIModel(String model) {
             this.aiModel = model;
+            return this;
+        }
+
+        /**
+         * Limits the tokens one reply may generate, including a reasoning model's reasoning tokens. OpenAI and Groq
+         * receive it as {@code max_completion_tokens}, Anthropic as {@code max_tokens}, Gemini as
+         * {@code generationConfig.maxOutputTokens}, and Ollama as {@code options.num_predict}. Without this setting,
+         * OpenAI, Groq, and Anthropic receive 1000, and Gemini and Ollama apply their own limit.
+         * <p>
+         * Reasoning models need a much higher limit. A reply that reaches the limit before any text fails with
+         * {@link AIServiceException}. A custom {@link ChatProvider} sets its own limit, so {@link #build()} rejects
+         * this setting together with {@link #withAIProvider(ChatProvider)}.
+         *
+         * @param maxTokens the most tokens one reply may generate
+         * @return this builder
+         * @throws IllegalArgumentException if {@code maxTokens} is less than 1
+         */
+        public Builder withAIMaxTokens(int maxTokens) {
+            if (maxTokens < 1) throw new IllegalArgumentException("maxTokens must be positive");
+            this.aiMaxTokens = maxTokens;
             return this;
         }
 

@@ -9,7 +9,10 @@ import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -68,6 +71,43 @@ class SmartIntegrationClientTest {
 
         assertTrue(result.success());
         assertEquals(200, result.statusCode());
+    }
+
+    @Test
+    void withAIMaxTokens_isRejectedForCustomProviderInEitherOrder() {
+        URI endpoint = URI.create("http://localhost/chat");
+        var after = new SmartIntegrationClient.Builder()
+                .withAIProvider(request -> "ok").withAIEndpoint(endpoint).withAIMaxTokens(100);
+        var before = new SmartIntegrationClient.Builder()
+                .withAIMaxTokens(100).withAIProvider(request -> "ok").withAIEndpoint(endpoint);
+
+        for (var builder : List.of(after, before)) {
+            var failure = assertThrows(IllegalStateException.class, builder::build);
+            assertTrue(failure.getMessage().contains("withAIMaxTokens"), failure.getMessage());
+        }
+    }
+
+    @Test
+    void withAIMaxTokens_reachesTheBuiltInProviderRequest() throws Exception {
+        var body = new AtomicReference<String>();
+        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/", exchange -> {
+            body.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            byte[] response = "{\"message\":{\"content\":\"ok\"}}".getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(200, response.length);
+            exchange.getResponseBody().write(response);
+            exchange.close();
+        });
+        server.start();
+
+        SmartIntegrationClient client = new SmartIntegrationClient.Builder()
+                .withAIMaxTokens(512) // Before withAI: the order of the builder calls does not matter.
+                .withAI(AIProvider.LOCAL, null)
+                .withAIEndpoint(URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/api/chat"))
+                .build();
+
+        assertEquals("ok", client.askAI("hi"));
+        assertTrue(body.get().contains("\"options\":{\"num_predict\":512}"), body.get());
     }
 
     @Test
