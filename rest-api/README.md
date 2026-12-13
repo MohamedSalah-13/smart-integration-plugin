@@ -68,7 +68,7 @@ $env:WHATSAPP_PROVIDER = 'generic'
 mvn -f rest-api/pom.xml spring-boot:run
 ```
 
-The generic provider sends JSON fields `phone` and `message` with Bearer authentication. Configure other built-in AI and WhatsApp providers through the starter's `smart-integration` settings. For example, set `SMART_INTEGRATION_AI_PROVIDER=openai`, `SMART_INTEGRATION_AI_APIKEY`, and `SMART_INTEGRATION_AI_MODEL` together. [Application configuration](src/main/resources/application.yml) · [Starter settings](../README.md#spring-boot-starter)
+The generic provider sends JSON fields `phone` and `message` with Bearer authentication. Configure other built-in AI and WhatsApp providers through the starter's `smart-integration` settings. For example, set `SMART_INTEGRATION_AI_PROVIDER=openai`, `SMART_INTEGRATION_AI_API_KEY`, and `SMART_INTEGRATION_AI_MODEL` together. [Application configuration](src/main/resources/application.yml) · [Starter settings](../README.md#spring-boot-starter)
 
 ### AI replies
 

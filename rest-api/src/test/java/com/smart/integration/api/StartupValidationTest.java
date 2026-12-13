@@ -1,12 +1,27 @@
 package com.smart.integration.api;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.smart.integration.ai.AIProvider;
+import com.smart.integration.boot.SmartIntegrationAutoConfiguration;
+import com.smart.integration.boot.SmartIntegrationProperties;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.core.env.SystemEnvironmentPropertySource;
 import org.springframework.mock.env.MockEnvironment;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Map;
+import java.util.regex.MatchResult;
+import java.util.regex.Pattern;
+
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.core.env.StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME;
 
 class StartupValidationTest {
     private static final String KEY = "orders-startup-secret";
@@ -66,6 +81,33 @@ class StartupValidationTest {
         assertThatThrownBy(() -> start("integration.api.max-request-bytes=0"))
                 .rootCause()
                 .hasMessage("integration.api.max-request-bytes must be at least 1");
+    }
+
+    /** Spring ignores a misspelled variable, so the launcher and the README may use only names that bind. */
+    @Test
+    void documentedAiEnvironmentVariablesReachTheStarter() throws IOException {
+        Map<String, Object> variables = Map.of(
+                "SMART_INTEGRATION_AI_PROVIDER", "openai",
+                "SMART_INTEGRATION_AI_API_KEY", KEY,
+                "SMART_INTEGRATION_AI_MODEL", "some-model",
+                "SMART_INTEGRATION_AI_MAX_TOKENS", "321",
+                "SMART_INTEGRATION_AI_RETRIES", "2",
+                "SMART_INTEGRATION_AI_SYSTEM_PROMPT", "Reply in Arabic.");
+        new ApplicationContextRunner()
+                .withConfiguration(AutoConfigurations.of(SmartIntegrationAutoConfiguration.class))
+                .withInitializer(context -> context.getEnvironment().getPropertySources().replace(
+                        SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME,
+                        new SystemEnvironmentPropertySource(SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME, variables)))
+                .run(context -> assertThat(context.getBean(SmartIntegrationProperties.class).ai()).isEqualTo(
+                        new SmartIntegrationProperties.Ai(AIProvider.OPENAI, KEY, null, null, "some-model",
+                                "Reply in Arabic.", 321, 2)));
+
+        for (String file : new String[]{"run-cloud.ps1", "README.md"}) {
+            // Maven runs the tests in the module folder, which holds both files.
+            var names = Pattern.compile("SMART_?INTEGRATION_[A-Z_]+").matcher(Files.readString(Path.of(file))).results()
+                    .map(MatchResult::group).toList();
+            assertThat(names).as(file).isNotEmpty().isSubsetOf(variables.keySet());
+        }
     }
 
     private static MockEnvironment keys() {
