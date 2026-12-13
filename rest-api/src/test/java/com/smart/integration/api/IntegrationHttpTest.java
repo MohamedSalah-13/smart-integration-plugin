@@ -1,23 +1,25 @@
 package com.smart.integration.api;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.resttestclient.TestRestTemplate;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
-import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpEntity;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -28,6 +30,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("whatsapp")
 @ExtendWith(OutputCaptureExtension.class)
@@ -46,7 +49,7 @@ class IntegrationHttpTest {
         gateway.createContext("/chat", exchange -> {
             chats.incrementAndGet();
             var messages = JSON.readTree(exchange.getRequestBody()).path("messages");
-            String latest = messages.get(messages.size() - 1).path("content").asText();
+            String latest = messages.get(messages.size() - 1).path("content").asString();
             if (latest.equals("fail")) {
                 respond(exchange, 429, "private AI diagnostic");
             } else {
@@ -58,7 +61,7 @@ class IntegrationHttpTest {
             var payload = JSON.readTree(exchange.getRequestBody());
             lastSend.set(payload);
             lastAuth.set(exchange.getRequestHeaders().getFirst("Authorization"));
-            if (payload.path("message").asText().equals("fail")) respond(exchange, 403, "private WhatsApp diagnostic");
+            if (payload.path("message").asString().equals("fail")) respond(exchange, 403, "private WhatsApp diagnostic");
             else respond(exchange, 202, "{}");
         });
         gateway.start();
@@ -116,7 +119,7 @@ class IntegrationHttpTest {
     private String chat(String session, String key) {
         var result = http.postForEntity("/api/v1/ai/chat", authenticated(Map.of("sessionId", session, "message", "hello"), key), JsonNode.class);
         assertThat(result.getStatusCode()).isEqualTo(HttpStatus.OK);
-        return result.getBody().path("reply").asText();
+        return result.getBody().path("reply").asString();
     }
 
     @Test
@@ -215,6 +218,31 @@ class IntegrationHttpTest {
             assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_GATEWAY);
             assertThat(response.getBody()).contains("Provider request failed").doesNotContain("private", "local-test-key");
         }
+    }
+
+    /** Compared as text, because the JSON library's defaults decide the order of the fields. */
+    @Test
+    void errorBodiesKeepTheirFieldsAndTheirOrder() {
+        String problem = "{\"type\":\"about:blank\",\"title\":\"%s\",\"status\":%d,\"detail\":\"%s\",\"instance\":\"/api/v1/ai/chat\"}";
+
+        assertThat(chatBody(Map.of("message", "hello")))
+                .isEqualTo(problem.formatted("Bad Request", 400, "Invalid request content."));
+        assertThat(chatBody("{"))
+                .isEqualTo(problem.formatted("Bad Request", 400, "Failed to read request"));
+        assertThat(chatBody(Map.of("sessionId", "error-body", "message", "fail")))
+                .isEqualTo(problem.formatted("Bad Gateway", 502, "Provider request failed."));
+    }
+
+    @Test
+    void contentAfterTheJsonObjectIsStillIgnored() {
+        assertThat(chatBody("{\"sessionId\":\"trailing\",\"message\":\"hello\"} {}")).isEqualTo("{\"reply\":\"2\"}");
+    }
+
+    private String chatBody(Object body) {
+        var headers = new HttpHeaders();
+        headers.set("X-API-Key", "orders-test-key");
+        headers.setContentType(MediaType.APPLICATION_JSON);
+        return http.postForEntity("/api/v1/ai/chat", new HttpEntity<>(body, headers), String.class).getBody();
     }
 
     private static void respond(HttpExchange exchange, int status, String message) throws IOException {

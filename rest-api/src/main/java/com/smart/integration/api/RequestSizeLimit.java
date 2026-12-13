@@ -1,6 +1,5 @@
 package com.smart.integration.api;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ReadListener;
 import jakarta.servlet.ServletException;
@@ -18,13 +17,13 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.filter.OncePerRequestFilter;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.io.BufferedReader;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.UnsupportedEncodingException;
-import java.net.URI;
 import java.nio.charset.StandardCharsets;
 
 /**
@@ -42,7 +41,7 @@ class RequestSizeLimit {
     static final int DEFAULT_MAX_REQUEST_BYTES = 128 * 1024;
 
     @Bean
-    FilterRegistrationBean<BodySizeFilter> requestSizeFilter(Environment environment, ObjectMapper json) {
+    FilterRegistrationBean<BodySizeFilter> requestSizeFilter(Environment environment, JsonMapper json) {
         int maxBytes = Binder.get(environment).bind("integration.api.max-request-bytes", Integer.class)
                 .orElse(DEFAULT_MAX_REQUEST_BYTES);
         if (maxBytes < 1) {
@@ -57,9 +56,9 @@ class RequestSizeLimit {
 
     static final class BodySizeFilter extends OncePerRequestFilter {
         private final int maxBytes;
-        private final ObjectMapper json;
+        private final JsonMapper json;
 
-        BodySizeFilter(int maxBytes, ObjectMapper json) {
+        BodySizeFilter(int maxBytes, JsonMapper json) {
             this.maxBytes = maxBytes;
             this.json = json;
         }
@@ -85,9 +84,9 @@ class RequestSizeLimit {
         }
 
         private void reject(HttpServletRequest request, HttpServletResponse response) throws IOException {
-            var problem = ProblemDetail.forStatusAndDetail(HttpStatus.PAYLOAD_TOO_LARGE,
+            var problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONTENT_TOO_LARGE,
                     "The request body exceeds " + maxBytes + " bytes.");
-            problem.setInstance(URI.create(request.getRequestURI()));
+            ProblemDetails.complete(problem, request.getRequestURI());
             byte[] bytes = json.writeValueAsBytes(problem);
             response.setStatus(problem.getStatus());
             response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);

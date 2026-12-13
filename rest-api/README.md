@@ -91,6 +91,15 @@ Before a retry the service waits as long as the provider asks, or up to 8 second
 - **Default system prompt.** It is now in English. Earlier JARs sent the same instructions in Arabic. Set `SMART_INTEGRATION_AI_SYSTEM_PROMPT` to keep replies in Arabic.
 - **Conversation limit.** Each application has its own 1,000 conversations. In 1.0.0-beta.2 to beta.4, histories were separate but all applications shared one limit.
 
+### Changes after 1.0.0-beta.5
+
+Builds from this repository run on Spring Boot 4.2. The 1.0.0-beta.5 JAR runs on Spring Boot 3.5.16, which no longer receives free updates. Java 21, the routes, the settings on this page, and the response fields stay the same. These details differ:
+
+- **Malformed media types.** A `Content-Type` with a parameter that has no value or appears twice, such as `application/json; charset`, returns HTTP 415. An `Accept` header with the same mistake returns 406. Both were accepted before.
+- **Deeply nested JSON.** A request body nested more than 500 levels deep returns HTTP 400. The limit was 1,000.
+- **Emoji in responses.** They arrive as UTF-8 characters instead of `\uXXXX` escapes. JSON parsers read both the same way.
+- **Other Spring settings.** If you set Spring properties that this page does not list, check them against the [Spring Boot 4 migration guide](https://github.com/spring-projects/spring-boot/wiki/Spring-Boot-4.0-Migration-Guide) and the [4.2 release notes](https://github.com/spring-projects/spring-boot/wiki/Spring-Boot-4.2-Release-Notes).
+
 ### Permissions
 
 By default an application may use every route. To limit one, list the operations it may use:

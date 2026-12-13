@@ -1,6 +1,5 @@
 package com.smart.integration.api;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.smart.integration.ai.AIProvider;
 import com.smart.integration.boot.SmartIntegrationAutoConfiguration;
 import com.smart.integration.boot.SmartIntegrationProperties;
@@ -10,6 +9,7 @@ import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.core.env.SystemEnvironmentPropertySource;
 import org.springframework.mock.env.MockEnvironment;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -74,7 +74,7 @@ class StartupValidationTest {
     void maxRequestBytesMustBePositive() {
         for (String value : new String[]{"0", "-1"}) {
             var environment = new MockEnvironment().withProperty("integration.api.max-request-bytes", value);
-            assertThatThrownBy(() -> new RequestSizeLimit().requestSizeFilter(environment, new ObjectMapper()))
+            assertThatThrownBy(() -> new RequestSizeLimit().requestSizeFilter(environment, new JsonMapper()))
                     .as(value)
                     .hasMessage("integration.api.max-request-bytes must be at least 1");
         }
