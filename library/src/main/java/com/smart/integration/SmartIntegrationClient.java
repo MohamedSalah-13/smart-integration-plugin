@@ -38,7 +38,9 @@ public class SmartIntegrationClient implements AutoCloseable {
 
     /**
      * Sends a text message. Failures, including HTTP errors and timeouts, come back as a failed {@link
-     * WhatsAppSender.SendResult} rather than an exception.
+     * WhatsAppSender.SendResult} rather than an exception. The client sends the message once. Before you send a
+     * failed message again, check {@link WhatsAppSender.SendResult#outcomeUnknown()}: when it is true, the customer
+     * may already have the message.
      *
      * @throws IllegalStateException if WhatsApp is not configured or the client is closed
      */
@@ -52,7 +54,8 @@ public class SmartIntegrationClient implements AutoCloseable {
 
     /**
      * Sends a message from a template the provider has already approved. Use this with META_CLOUD for
-     * notifications to customers who have not written in the last 24 hours.
+     * notifications to customers who have not written in the last 24 hours. Failures are reported as in
+     * {@link #sendWhatsAppMessage}.
      *
      * @throws UnsupportedOperationException when the configured provider has no template messages
      */

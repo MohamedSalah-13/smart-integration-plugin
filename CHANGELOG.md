@@ -9,9 +9,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ### Added
 
 - The starter officially supports Spring Boot 4 as well as 3.5. Every pull request tests one starter JAR on 3.5.16 and on a current Spring Boot 4 release. Releases are still built against 3.5.16, so the starter does not change the Spring Boot version of a 3.5 application.
+- `SendResult.outcomeUnknown()` says whether a failed WhatsApp send may still have reached the customer. A result is now accepted (`success()`), certainly not sent (both false), or unknown. Sending again is safe only when the message was certainly not sent. The README lists which failures belong to which outcome.
+
+### Changed
+
+These can change how an existing application behaves:
+
+- **A 2xx answer that reports a failure is a failed `SendResult`.** This covers `"sent": "false"` from UltraMsg, and `"success": false` for every other built-in sender and for senders that extend `AbstractJsonWhatsAppSender`. These sends used to return `success()` true, so code that handles failures can now run for them. An answer without the flag keeps its old result. A custom sender whose gateway uses `success` for something else can override `mapResponse`. An override that does not call `super.mapResponse` is not affected.
+- `SendResult` has a fifth component, `outcomeUnknown`. The three-argument and four-argument constructors and the factory methods remain, but record patterns need the extra component, and `toString()` and JSON written from the record include it.
 
 ### Fixed
 
+- An UltraMsg error sent as a JSON array or object keeps its reason in `errorMessage()`. It used to end after `UltraMsg error: `.
 - **`withAITimeout(...)` and `withWhatsAppTimeout(...)` cover the whole request, including the response body.** They used to stop counting when the response headers arrived, so a provider that then went silent held the calling thread, the AI session and `close()` without a limit. The library now cancels such a request and reports it like any other timeout: a retryable `AIServiceException` with `NO_STATUS`, or a failed `SendResult`. A reply that takes longer than the timeout to arrive in full now fails too, so raise the timeout if your provider answers slowly. A custom `ChatProvider` makes its own HTTP calls and still has to limit them itself.
 
 ## [1.4.0] — 2026-12-10

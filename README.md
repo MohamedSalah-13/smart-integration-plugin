@@ -173,7 +173,7 @@ var client = new SmartIntegrationClient.Builder()
 ```
 
 - **AI**. Implement `ChatProvider.reply(ChatRequest)`. The request contains the model and a read-only, ordered list of messages. The library manages session history. Use `request.newHttpRequest()` to apply the configured endpoint and timeout, then add the authentication headers and payload your service expects. Before Java 26, the JDK applies that timeout only until the response headers arrive, so limit the time your provider spends reading the body. If you use another SDK, pass it `endpoint()` and `timeout()`. A custom provider receives a null model when the application leaves it unspecified and can supply its own default. It also sets its own reply limit: from 1.4.0, `build()` rejects `withAIMaxTokens` combined with `withAIProvider`.
-- **WhatsApp**. Implement `WhatsAppSender` for a custom protocol. For a JSON gateway with Bearer authentication, extend `AbstractJsonWhatsAppSender` and override `buildPayload`. The builder calls the sender factory once per client and passes it the request timeout. The sender must apply that timeout, as the example does with `super(timeout)`. Override `extractMessageId` to return your gateway's message ID from its JSON response, and `sendTemplate` if your gateway has template messages.
+- **WhatsApp**. Implement `WhatsAppSender` for a custom protocol. For a JSON gateway with Bearer authentication, extend `AbstractJsonWhatsAppSender` and override `buildPayload`. The builder calls the sender factory once per client and passes it the request timeout. The sender must apply that timeout, as the example does with `super(timeout)`. Override `extractMessageId` to return your gateway's message ID from its JSON response, and `sendTemplate` if your gateway has template messages. From 1.5.0, a 2xx answer whose JSON says `"success": false` is a failed send. If your gateway reports a rejected message another way, override `mapResponse`.
 
 You can also configure built-in providers. For example, connect to an Ollama server on your internal network with the following settings.
 
@@ -243,6 +243,30 @@ For built-in AI request failures, library logs include the provider, an independ
 | `GENERIC` | JSON gateway accepting `phone` and `message` fields with an `Authorization: Bearer <token>` header |
 
 Check the `WhatsAppSender.SendResult` returned by `sendWhatsAppMessage(phone, message)` for the success flag, status code, and error message. For an accepted message, `messageId()` returns the provider's message ID so you can match later delivery reports. Meta Cloud, WaSenderAPI, and UltraMsg return one. It is null for `GENERIC` and whenever the response carries no ID.
+
+### When sending again is safe
+
+From 1.5.0, `outcomeUnknown()` tells a message that was certainly not sent from one that may have reached your customer. The library never sends a WhatsApp message again by itself.
+
+| Outcome | `success()` | `outcomeUnknown()` | Send again? |
+|---|---|---|---|
+| Accepted | `true` | `false` | No. The customer would get the message twice. |
+| Not sent | `false` | `false` | Yes. It cannot duplicate the message, but fails again until you fix the cause. |
+| Unknown | `false` | `true` | Not automatically. Check the provider's message log or delivery reports first. |
+
+```java
+var result = client.sendWhatsAppMessage(phoneNumber, "Your order is ready.");
+if (result.outcomeUnknown()) {
+    // The message may have been sent. Check with the provider before sending it again.
+} else if (!result.success()) {
+    // Certainly not sent. Fix the cause or wait, then send it again.
+}
+```
+
+- **Not sent** covers an HTTP 4xx status, an answer that reports a failure, and a request that never left, for example because of a bad URL, a refused connection, or a failed TLS handshake. An UltraMsg answer reports a failure with an `error` field or `"sent": "false"`. All other built-in senders, and yours that extend `AbstractJsonWhatsAppSender`, look for `"success": false`.
+- **Unknown** covers a timeout or lost connection after the request started, HTTP 5xx and other unexpected statuses, and an UltraMsg answer that is not JSON or holds both an `error` and `"sent": "true"`.
+- **Accepted** does not mean delivered. UltraMsg, for example, [queues messages](https://docs.ultramsg.com/api/post/messages/chat) while your WhatsApp instance is not authorized and sends them once it is ready.
+- A custom sender that builds results with `SendResult.fail(...)` or `SendResult.error(...)` gets the outcome from the status: 2xx and 4xx failures are not sent, and the rest are unknown. The five-argument `SendResult` constructor sets it directly.
 
 ### Template messages
 

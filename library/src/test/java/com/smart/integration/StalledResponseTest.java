@@ -93,6 +93,7 @@ class StalledResponseTest {
             assertFalse(result.success());
             assertEquals(-1, result.statusCode());
             assertTrue(result.errorMessage().startsWith("HttpTimeoutException: "), result.errorMessage());
+            assertTrue(result.outcomeUnknown(), "the provider had started to answer, so it had the message");
             assertTrue(server.cancelled.await(NEVER_SECONDS, TimeUnit.SECONDS), "the request must be cancelled");
         }
     }
