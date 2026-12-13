@@ -2,8 +2,9 @@ package com.smart.integration.api;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.resttestclient.TestRestTemplate;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.context.ActiveProfiles;
 
@@ -13,6 +14,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @ActiveProfiles("demo")
+@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class DemoChatTest {
     @Autowired TestRestTemplate http;
@@ -58,7 +60,7 @@ class DemoChatTest {
 
         var oversized = http.postForEntity("/api/v1/ai/chat", Map.of("sessionId", "large",
                 "message", "a".repeat(RequestSizeLimit.DEFAULT_MAX_REQUEST_BYTES)), String.class);
-        assertThat(oversized.getStatusCode()).isEqualTo(HttpStatus.PAYLOAD_TOO_LARGE);
+        assertThat(oversized.getStatusCode()).isEqualTo(HttpStatus.CONTENT_TOO_LARGE);
         assertThat(chat("large", "Hello")).isEqualTo("رد تجريبي محلي. رسالتك: Hello");
     }
 

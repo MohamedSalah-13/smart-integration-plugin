@@ -4,6 +4,9 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+  # Jackson 3 would otherwise sort response fields by name and refuse requests Jackson 2 accepts.
+  jackson:
+    use-jackson2-defaults: true
 smart-integration:
   ai:
     provider: local

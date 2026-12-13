@@ -10,6 +10,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 - The starter officially supports Spring Boot 4 as well as 3.5. Every pull request tests one starter JAR on 3.5.16 and on a current Spring Boot 4 release. Releases are still built against 3.5.16, so the starter does not change the Spring Boot version of a 3.5 application.
 
+### Fixed
+
+- **`withAITimeout(...)` and `withWhatsAppTimeout(...)` cover the whole request, including the response body.** They used to stop counting when the response headers arrived, so a provider that then went silent held the calling thread, the AI session and `close()` without a limit. The library now cancels such a request and reports it like any other timeout: a retryable `AIServiceException` with `NO_STATUS`, or a failed `SendResult`. A reply that takes longer than the timeout to arrive in full now fails too, so raise the timeout if your provider answers slowly. A custom `ChatProvider` makes its own HTTP calls and still has to limit them itself.
+
 ## [1.4.0] — 2026-12-10
 
 ### Added
