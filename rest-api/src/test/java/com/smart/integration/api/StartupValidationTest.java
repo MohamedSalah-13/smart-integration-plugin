@@ -17,6 +17,7 @@ import java.nio.file.Path;
 import java.util.Map;
 import java.util.regex.MatchResult;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
@@ -25,6 +26,33 @@ import static org.springframework.core.env.StandardEnvironment.SYSTEM_ENVIRONMEN
 
 class StartupValidationTest {
     private static final String KEY = "orders-startup-secret";
+
+    /** Spring keeps the text ${NAME} when the variable is not set, and everyone who reads the README knows that text. */
+    @Test
+    void aKeyWhoseVariableIsNotSetIsRefused() {
+        for (String key : new String[]{"${UNSET_APP_KEY}", "prefix-${UNSET_APP_KEY}", "${UNSET_APP_KEY}-${SET_APP_KEY}",
+                "${UNSET_APP_KEY:${ALSO_UNSET}}"}) {
+            assertThatThrownBy(() -> new ApplicationAuthentication(keys()
+                    .withProperty("SET_APP_KEY", KEY)
+                    .withProperty("integration.api.keys.billing", key)))
+                    .as(key)
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("integration.api.keys.billing contains \"${\". "
+                            + "Set the variable it refers to, or use a key without \"${\"");
+        }
+        assertThatThrownBy(() -> start("integration.api.keys.orders=${UNSET_APP_KEY}"))
+                .rootCause()
+                .hasMessageStartingWith("integration.api.keys.orders contains \"${\"");
+    }
+
+    @Test
+    void aKeyWhoseVariableIsSetIsAccepted() {
+        assertThatCode(() -> new ApplicationAuthentication(keys()
+                .withProperty("SET_APP_KEY", "billing-startup-secret")
+                .withProperty("integration.api.keys.billing", "${SET_APP_KEY}")
+                .withProperty("integration.api.keys.reports", "reports-$tartup-{secret}")))
+                .doesNotThrowAnyException();
+    }
 
     @Test
     void acceptsPermissionsAsCommaSeparatedOrIndexedLists() {
@@ -116,11 +144,11 @@ class StartupValidationTest {
                 .withProperty("integration.api.keys.support", "support-startup-secret");
     }
 
+    /** Passes the settings as arguments, so that variables on the developer's machine do not override them. */
     private static void start(String... properties) {
         new SpringApplicationBuilder(IntegrationApiApplication.class)
-                .properties("server.port=0")
-                .properties(properties)
-                .run()
+                .run(Stream.concat(Stream.of("server.port=0"), Stream.of(properties))
+                        .map(property -> "--" + property).toArray(String[]::new))
                 .close();
     }
 }

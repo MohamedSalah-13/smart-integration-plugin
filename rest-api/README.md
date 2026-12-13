@@ -53,6 +53,10 @@ integration:
       support: ${SUPPORT_APP_KEY}
 ```
 
+Set every variable the file refers to. If a key's variable is missing, the service does not start, and the error names the application. A key itself must not contain `${`.
+
+**With the 1.0.0-beta.2 to 1.0.0-beta.5 JARs, add a colon: `${ORDERS_APP_KEY:}`.** Without it, those JARs start even when the variable is missing, and they accept the text `${ORDERS_APP_KEY}` itself as the key. With the colon they refuse to start.
+
 Give each client only its own key. In the examples below, set the client's `APP_API_KEY` environment variable to that value. Send it in the `X-API-Key` header on every request. Missing or unknown keys return HTTP 401, including when no keys are configured. Each application keeps its chat history in its own store, so both clients can use the same `sessionId` and one application's conversations never push out another's. Keep the application ID when rotating its key. The local demo runs without keys.
 
 Each application may send 60 requests per minute across all routes. The minute starts with the application's first request. Further requests return HTTP 429 with a `Retry-After` header giving the seconds until the allowance resets. Requests with a missing or unknown key do not count. Requests refused for a missing permission do count. To change the allowance, set `integration.api.requests-per-minute` or the environment variable `INTEGRATION_API_REQUESTSPERMINUTE` to a whole number of at least 1 before starting the server. The allowance is counted in memory by each running instance.
@@ -95,6 +99,7 @@ Before a retry the service waits as long as the provider asks, or up to 8 second
 
 Builds from this repository run on Spring Boot 4.2. The 1.0.0-beta.5 JAR runs on Spring Boot 3.5.16, which no longer receives free updates. Java 21, the routes, the settings on this page, and the response fields stay the same. These details differ:
 
+- **Keys without a value.** The service does not start when an [application key](#application-keys) refers to a variable that is not set. Earlier JARs accepted the text of the reference as the key. A key that itself contains `${` is refused too.
 - **Malformed media types.** A `Content-Type` with a parameter that has no value or appears twice, such as `application/json; charset`, returns HTTP 415. An `Accept` header with the same mistake returns 406. Both were accepted before.
 - **Deeply nested JSON.** A request body nested more than 500 levels deep returns HTTP 400. The limit was 1,000.
 - **Emoji in responses.** They arrive as UTF-8 characters instead of `\uXXXX` escapes. JSON parsers read both the same way.
