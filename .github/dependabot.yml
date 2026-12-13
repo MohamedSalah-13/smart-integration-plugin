@@ -19,6 +19,12 @@ updates:
       # Keep them on the Jackson line their Spring Boot version manages.
       - dependency-name: "com.fasterxml.jackson:jackson-bom"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      # The starter is released against the oldest Spring Boot it supports (see spring-boot-starter/pom.xml).
+      # The Spring example uses spring-boot-starter-parent, so it still gets new Spring Boot versions.
+      - dependency-name: "org.springframework.boot:spring-boot-dependencies"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "org.springframework.boot:spring-boot-configuration-processor"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: github-actions
     directory: "/"

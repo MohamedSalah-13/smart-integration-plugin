@@ -118,7 +118,7 @@ client.clearAIChat(phoneNumber); // "ابدأ من جديد"
 
 ![يضبط Spring Boot العميل من application.yml ويتيحه للحقن](docs/images/spring-boot-configuration.png)
 
-أضف [حزمة الـStarter](https://central.sonatype.com/artifact/io.github.mohamedsalah-13/smart-integration-spring-boot-starter/1.4.0) إلى تطبيق يستخدم Java 21 وSpring Boot 3.5.
+أضف [حزمة الـStarter](https://central.sonatype.com/artifact/io.github.mohamedsalah-13/smart-integration-spring-boot-starter/1.4.0) إلى تطبيق يستخدم Java 21 وSpring Boot 3.5 أو 4. كل تعديل بيتختبر على Spring Boot 3.5.16 وعلى إصدار حالي من Spring Boot 4.
 
 ```xml
 <dependency>

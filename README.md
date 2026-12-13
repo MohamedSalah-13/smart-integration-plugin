@@ -118,7 +118,7 @@ Run the standalone HTTP service to call AI chat and send WhatsApp messages from 
 
 ![Spring Boot binds application.yml to a SmartIntegrationClient bean](docs/images/spring-boot-configuration.png)
 
-Add the [starter](https://central.sonatype.com/artifact/io.github.mohamedsalah-13/smart-integration-spring-boot-starter/1.4.0) to your Java 21 and Spring Boot 3.5 application's dependencies.
+Add the [starter](https://central.sonatype.com/artifact/io.github.mohamedsalah-13/smart-integration-spring-boot-starter/1.4.0) to the dependencies of your Java 21 application on Spring Boot 3.5 or 4. Every change is tested on Spring Boot 3.5.16 and a current Spring Boot 4 release.
 
 ```xml
 <dependency>
