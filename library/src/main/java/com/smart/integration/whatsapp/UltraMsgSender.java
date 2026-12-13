@@ -2,6 +2,7 @@ package com.smart.integration.whatsapp;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.smart.integration.internal.TimedHttp;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -54,7 +55,7 @@ public class UltraMsgSender implements WhatsAppSender {
                     .header("Content-Type", "application/x-www-form-urlencoded")
                     .POST(HttpRequest.BodyPublishers.ofString(form))
                     .build();
-            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> response = TimedHttp.send(client, request);
             int code = response.statusCode();
             String body = response.body() == null ? "" : response.body();
 

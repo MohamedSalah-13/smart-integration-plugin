@@ -172,7 +172,7 @@ var client = new SmartIntegrationClient.Builder()
         .build();
 ```
 
-- **AI**. Implement `ChatProvider.reply(ChatRequest)`. The request contains the model and a read-only, ordered list of messages. The library manages session history. Use `request.newHttpRequest()` to apply the configured endpoint and timeout, then add the authentication headers and payload your service expects. If you use another SDK, pass it `endpoint()` and `timeout()`. A custom provider receives a null model when the application leaves it unspecified and can supply its own default. It also sets its own reply limit: from 1.4.0, `build()` rejects `withAIMaxTokens` combined with `withAIProvider`.
+- **AI**. Implement `ChatProvider.reply(ChatRequest)`. The request contains the model and a read-only, ordered list of messages. The library manages session history. Use `request.newHttpRequest()` to apply the configured endpoint and timeout, then add the authentication headers and payload your service expects. Before Java 26, the JDK applies that timeout only until the response headers arrive, so limit the time your provider spends reading the body. If you use another SDK, pass it `endpoint()` and `timeout()`. A custom provider receives a null model when the application leaves it unspecified and can supply its own default. It also sets its own reply limit: from 1.4.0, `build()` rejects `withAIMaxTokens` combined with `withAIProvider`.
 - **WhatsApp**. Implement `WhatsAppSender` for a custom protocol. For a JSON gateway with Bearer authentication, extend `AbstractJsonWhatsAppSender` and override `buildPayload`. The builder calls the sender factory once per client and passes it the request timeout. The sender must apply that timeout, as the example does with `super(timeout)`. Override `extractMessageId` to return your gateway's message ID from its JSON response, and `sendTemplate` if your gateway has template messages.
 
 You can also configure built-in providers. For example, connect to an Ollama server on your internal network with the following settings.
@@ -185,7 +185,7 @@ var localAI = new SmartIntegrationClient.Builder()
         .build();
 ```
 
-Timeouts apply to individual HTTP requests. AI requests default to 60 seconds, or 120 seconds for Ollama. WhatsApp requests default to 15 seconds, or 20 seconds for UltraMsg. Set the full endpoint URI when building a client with a custom AI provider. For WhatsApp, supply the URL when registering the sender or selecting the provider.
+Timeouts apply to individual HTTP requests. From 1.5.0, the built-in providers and senders, and senders that extend `AbstractJsonWhatsAppSender`, apply them to the whole request, including the response body, so `close()` waits no longer than the timeouts allow. Earlier versions stopped counting when the response headers arrived. AI requests default to 60 seconds, or 120 seconds for Ollama. WhatsApp requests default to 15 seconds, or 20 seconds for UltraMsg. Set the full endpoint URI when building a client with a custom AI provider. For WhatsApp, supply the URL when registering the sender or selecting the provider.
 
 Run the standalone example and its tests from the repository root.
 
@@ -215,7 +215,7 @@ Each session retains the last 10 completed question-and-answer pairs. The next r
 
 Each client holds up to 1,000 sessions in memory. A session expires after 30 minutes of inactivity. Cleanup runs on the next chat request. At capacity, the client evicts the oldest idle session. If every session is busy, opening a new one throws `AIServiceException` and the caller can retry later. Sending a message and clearing history are serialized within each session.
 
-When a chat request fails, `askAI` throws `AIServiceException`. `statusCode()` returns the provider's HTTP status, such as 401 for a rejected key or 429 for a rate limit. It returns `AIServiceException.NO_STATUS` when no response arrived. `isRetryable()` is true for statuses 408, 429, and 5xx, for timeouts and network failures, and when every session slot is busy. A provider that answers HTTP 200 without reply text, for example because it blocked the prompt or used its whole output token limit before writing, fails with status 200 and is not retryable.
+When a chat request fails, `askAI` throws `AIServiceException`. `statusCode()` returns the provider's HTTP status, such as 401 for a rejected key or 429 for a rate limit. It returns `AIServiceException.NO_STATUS` when no complete response arrived. `isRetryable()` is true for statuses 408, 429, and 5xx, for timeouts and network failures, and when every session slot is busy. A provider that answers HTTP 200 without reply text, for example because it blocked the prompt or used its whole output token limit before writing, fails with status 200 and is not retryable.
 
 ```java
 try {
