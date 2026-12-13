@@ -1,10 +1,10 @@
 # Smart Integration REST API
 
-A standalone Java 21 HTTP service built on the published `smart-integration-spring-boot-starter:1.3.0`. Clients send JSON over HTTP. Provider endpoints, credentials, and conversation history stay on the server.
+A standalone Java 21 HTTP service built on the published `smart-integration-spring-boot-starter:1.4.0`. Clients send JSON over HTTP. Provider endpoints, credentials, and conversation history stay on the server.
 
 ## Run locally
 
-**Windows release.** Download the JAR and `start-demo.cmd` from the [REST API beta release](https://github.com/MohamedSalah-13/smart-integration-plugin/releases/tag/rest-api-v1.0.0-beta.4) into the same folder. With Java 21 installed, double-click the script. It starts the local demo on an available port and opens `/demo` in your browser. The console also prints the URL. Press Ctrl+C in the console to stop the demo. No Maven installation is required.
+**Windows release.** Download the JAR and `start-demo.cmd` from the [REST API beta release](https://github.com/MohamedSalah-13/smart-integration-plugin/releases/tag/rest-api-v1.0.0-beta.5) into the same folder. With Java 21 installed, double-click the script. It starts the local demo on an available port and opens `/demo` in your browser. The console also prints the URL. Press Ctrl+C in the console to stop the demo. No Maven installation is required.
 
 **Try chat without an account.** The `demo` Spring profile runs a chat-only service on `127.0.0.1:8083`. Its local reply echoes your message and recalls the previous message in the same session. It uses no language model or external service.
 
@@ -39,7 +39,7 @@ From the repository root, start the API with Maven. The default AI provider is O
 mvn -f rest-api/pom.xml spring-boot:run
 ```
 
-The API listens on `http://127.0.0.1:8080`. Since 1.0.0-beta.2, both chat and WhatsApp require an application key outside the local `demo` profile. The 1.0.0-beta.1 JAR accepts requests without a key, so replace it before running anything other than the demo. [Permissions](#permissions), the [request size limit](#request-size), and separate chat history per application are newer than the 1.0.0-beta.4 JAR, which ignores their settings, so build from source to use them until the next release. Use HTTPS when accessing the API across machines.
+The API listens on `http://127.0.0.1:8080`. Since 1.0.0-beta.2, both chat and WhatsApp require an application key outside the local `demo` profile. The 1.0.0-beta.1 JAR accepts requests without a key, so replace it before running anything other than the demo. [Permissions](#permissions) and the [request size limit](#request-size) need 1.0.0-beta.5 or later. Earlier JARs ignore their settings. [Upgrading from an earlier beta](#upgrading-to-100-beta5) Use HTTPS when accessing the API across machines.
 
 ### Application keys
 
@@ -68,7 +68,28 @@ $env:WHATSAPP_PROVIDER = 'generic'
 mvn -f rest-api/pom.xml spring-boot:run
 ```
 
-The generic provider sends JSON fields `phone` and `message` with Bearer authentication. Configure other built-in AI and WhatsApp providers through the starter's `smart-integration` settings. For example, set `SMART_INTEGRATION_AI_PROVIDER=openai`, `SMART_INTEGRATION_AI_APIKEY`, and `SMART_INTEGRATION_AI_MODEL` together. [Application configuration](src/main/resources/application.yml) · [Starter settings](../README.md#spring-boot-starter)
+The generic provider sends JSON fields `phone` and `message` with Bearer authentication. Configure other built-in AI and WhatsApp providers through the starter's `smart-integration` settings. For example, set `SMART_INTEGRATION_AI_PROVIDER=openai`, `SMART_INTEGRATION_AI_API_KEY`, and `SMART_INTEGRATION_AI_MODEL` together. [Application configuration](src/main/resources/application.yml) · [Starter settings](../README.md#spring-boot-starter)
+
+### AI replies
+
+These settings apply to every application. Set them before starting the service.
+
+| Environment variable | Setting | Effect |
+|---|---|---|
+| `SMART_INTEGRATION_AI_MAX_TOKENS` | `smart-integration.ai.max-tokens` | The most tokens one reply may generate. Without it, each provider's [default limit](../README.md#ai-providers-aiprovider) applies. Reasoning models need a much higher limit than the default. |
+| `SMART_INTEGRATION_AI_RETRIES` | `smart-integration.ai.retries` | How many more times, from 0 to 5, to send a message after a provider rate limit, outage, or timeout. Without it, each message is sent once. |
+| `SMART_INTEGRATION_AI_SYSTEM_PROMPT` | `smart-integration.ai.system-prompt` | The instructions sent before each conversation, for example to reply in Arabic. The default asks for short, helpful replies. |
+
+The first two need 1.0.0-beta.5 or later.
+
+Before a retry the service waits as long as the provider asks, or up to 8 seconds when it does not say. If the provider asks for more than 30 seconds, the request fails without a retry. Each attempt has its own AI timeout, 60 seconds unless you change `smart-integration.ai.timeout`. Give your HTTP clients a timeout that covers every attempt and wait. A chat request counts once against the application's allowance, however many times it is sent to the provider.
+
+### Upgrading to 1.0.0-beta.5
+
+- **OpenAI-compatible servers.** With `provider` set to `openai` or `groq`, the service sends `max_completion_tokens` instead of `max_tokens`. A server you set in `smart-integration.ai.endpoint` must accept it. For Ollama, use `provider: local` with its `/api/chat` endpoint.
+- **Empty replies.** A provider answer without reply text returns HTTP 502. Earlier JARs returned HTTP 200 with an empty `reply`. The usual cause is a reasoning model that used its whole token limit before writing, so raise `SMART_INTEGRATION_AI_MAX_TOKENS`. The server log names the cause.
+- **Default system prompt.** It is now in English. Earlier JARs sent the same instructions in Arabic. Set `SMART_INTEGRATION_AI_SYSTEM_PROMPT` to keep replies in Arabic.
+- **Conversation limit.** Each application has its own 1,000 conversations. In 1.0.0-beta.2 to beta.4, histories were separate but all applications shared one limit.
 
 ### Permissions
 
@@ -102,7 +123,7 @@ Reuse the same session ID for follow-up messages in one conversation. Use a dist
 
 Meta accepts free-form text only within 24 hours of the customer's last message. To notify a customer outside that window, send an approved template through `/api/v1/whatsapp/templates`. This route needs `WHATSAPP_PROVIDER=meta_cloud`. With any other provider it returns HTTP 501 and sends nothing. `template` is the registered template name (lowercase letters, digits, and underscores) and `language` its registered language code, such as `ar` or `en_US`. The optional `values` fill the body placeholders in order: up to 20 values of up to 1,024 characters each. Header and button variables are not supported.
 
-Invalid, blank, or oversized fields return HTTP 400 before any provider is called. A body over the [size limit](#request-size) returns 413, and an operation the application is not [permitted](#permissions) returns 403. Provider failures return 502 with a generic problem detail. Calling an unconfigured service returns 503. Provider credentials belong in server configuration and are never required in client payloads.
+Invalid, blank, or oversized fields return HTTP 400 before any provider is called. A body over the [size limit](#request-size) returns 413, and an operation the application is not [permitted](#permissions) returns 403. Provider failures, including an answer without reply text, return 502 with a generic problem detail. Calling an unconfigured service returns 503. Provider credentials belong in server configuration and are never required in client payloads.
 
 ### Audit log
 
@@ -166,7 +187,7 @@ console.log((await response.json()).reply);
 
 ```sh
 mvn -f rest-api/pom.xml verify
-java -jar rest-api/target/smart-integration-rest-api-1.0.0-beta.4.jar
+java -jar rest-api/target/smart-integration-rest-api-1.0.0-beta.5.jar
 ```
 
 The tests start the REST API on a random port and call it over HTTP. Local mock gateways exercise chat history and its separation between applications, WhatsApp acceptance, template sends, validation, permissions, request size and rate limits, audit lines, and error responses without sending real messages or requiring provider accounts.
