@@ -6,8 +6,9 @@ import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.resttestclient.TestRestTemplate;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
@@ -37,6 +38,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** Sends raw HTTP/1.1 where the framing matters, so each test controls Content-Length and chunking exactly. */
+@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT, properties = {
         "integration.api.keys.orders=orders-size-key",
         "integration.api.max-request-bytes=" + RequestSizeHttpTest.LIMIT})
@@ -133,7 +135,7 @@ class RequestSizeHttpTest {
         assertThat(atLimit.getStatusCode()).isEqualTo(HttpStatus.OK);
 
         var overLimit = http.postForEntity("/api/v1/ai/chat", json(chatBody(LIMIT + 1, "")), String.class);
-        assertThat(overLimit.getStatusCode()).isEqualTo(HttpStatus.PAYLOAD_TOO_LARGE);
+        assertThat(overLimit.getStatusCode()).isEqualTo(HttpStatus.CONTENT_TOO_LARGE);
         assertThat(overLimit.getHeaders().getContentType()).isEqualTo(MediaType.APPLICATION_PROBLEM_JSON);
         assertThat(JSON.readTree(overLimit.getBody())).isEqualTo(problem());
     }

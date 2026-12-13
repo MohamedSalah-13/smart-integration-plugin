@@ -1,16 +1,15 @@
 package com.smart.integration.api;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.resttestclient.TestRestTemplate;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
-import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -19,6 +18,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -32,6 +33,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /** Runs the API against a local stand-in for Meta's Cloud API, the built-in provider with template messages. */
+@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("whatsapp")
 @ExtendWith(OutputCaptureExtension.class)
@@ -51,7 +53,7 @@ class TemplateHttpTest {
             JsonNode payload = JSON.readTree(exchange.getRequestBody());
             lastSend.set(payload);
             lastAuth.set(exchange.getRequestHeaders().getFirst("Authorization"));
-            boolean unknownTemplate = payload.path("template").path("name").asText().equals("missing_template");
+            boolean unknownTemplate = payload.path("template").path("name").asString().equals("missing_template");
             byte[] body = (unknownTemplate
                     ? "{\"error\":{\"code\":132001,\"message\":\"private Meta diagnostic\"}}"
                     : "{\"messaging_product\":\"whatsapp\",\"messages\":[{\"id\":\"wamid.TEST123\"}]}")
@@ -111,8 +113,8 @@ class TemplateHttpTest {
 
         var text = post("/api/v1/whatsapp/messages",
                 Map.of("phone", "+201234567890", "message", "hello"), "orders-template-key");
-        assertThat(text.getBody().path("messageId").asText()).isEqualTo("wamid.TEST123");
-        assertThat(lastSend.get().path("type").asText()).isEqualTo("text");
+        assertThat(text.getBody().path("messageId").asString()).isEqualTo("wamid.TEST123");
+        assertThat(lastSend.get().path("type").asString()).isEqualTo("text");
     }
 
     @Test
@@ -163,7 +165,7 @@ class TemplateHttpTest {
         assertThat(accepted.getStatusCode()).isEqualTo(HttpStatus.OK);
         var parameters = lastSend.get().path("template").path("components").get(0).path("parameters");
         assertThat(parameters).hasSize(IntegrationController.MAX_TEMPLATE_VALUES);
-        assertThat(parameters.get(0).path("text").asText()).isEqualTo("😀".repeat(512));
+        assertThat(parameters.get(0).path("text").asString()).isEqualTo("😀".repeat(512));
 
         // One more pair in a value fails validation, so no valid request is larger.
         String tooLong = largestTemplateRequest(pair.repeat(IntegrationController.MAX_TEMPLATE_VALUE_CHARS / 2 + 1));
@@ -179,7 +181,7 @@ class TemplateHttpTest {
         String body = prefix + "a".repeat(RequestSizeLimit.DEFAULT_MAX_REQUEST_BYTES + 1 - prefix.length() - suffix.length()) + suffix;
 
         var response = http.postForEntity("/api/v1/whatsapp/templates", rawJson(body), String.class);
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.PAYLOAD_TOO_LARGE);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONTENT_TOO_LARGE);
         assertThat(response.getBody()).contains("The request body exceeds 131072 bytes.");
         assertThat(sends.get()).isEqualTo(before);
     }
