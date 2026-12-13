@@ -6,6 +6,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+### Fixed
+
+- **`withAITimeout(...)` and `withWhatsAppTimeout(...)` cover the whole request, including the response body.** They used to stop counting when the response headers arrived, so a provider that then went silent held the calling thread, the AI session and `close()` without a limit. The library now cancels such a request and reports it like any other timeout: a retryable `AIServiceException` with `NO_STATUS`, or a failed `SendResult`. A reply that takes longer than the timeout to arrive in full now fails too, so raise the timeout if your provider answers slowly. A custom `ChatProvider` makes its own HTTP calls and still has to limit them itself.
+
 ## [1.4.0] — 2026-12-10
 
 ### Added
