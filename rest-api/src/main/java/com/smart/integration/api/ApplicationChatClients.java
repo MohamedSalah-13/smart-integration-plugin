@@ -12,6 +12,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * Gives each application its own AI client and so its own conversation storage: one application can neither
  * read another's sessions nor push them out of the client's session limit. Only applications with a configured
  * key authenticate, so integration.api.keys bounds the number of clients.
+ * <p>
+ * The clients are not closed when the service stops. The process ends anyway, and SmartIntegrationClient.close()
+ * waits without a limit for a provider that went silent in the middle of a reply, which would hold up the exit.
  */
 @Component
 @Profile("!demo")
@@ -39,6 +42,8 @@ class ApplicationChatClients {
             if (ai.endpoint() != null) builder.withAIEndpoint(ai.endpoint());
             if (ai.timeout() != null) builder.withAITimeout(ai.timeout());
             if (ai.systemPrompt() != null) builder.withSystemPrompt(ai.systemPrompt());
+            if (ai.maxTokens() != null) builder.withAIMaxTokens(ai.maxTokens());
+            if (ai.retries() != null) builder.withAIRetries(ai.retries());
         }
         return builder.build();
     }
