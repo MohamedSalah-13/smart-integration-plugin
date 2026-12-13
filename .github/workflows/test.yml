@@ -24,6 +24,13 @@ jobs:
       - name: Test and install the library and starter
         run: ./mvnw --batch-mode --no-transfer-progress install
 
+      # The step above builds the starter and tests it on Spring Boot 3.5. This one runs the same tests against the
+      # JAR it built, without recompiling, on the Spring Boot 4 version that Dependabot keeps current in the example.
+      - name: Test the same starter JAR on Spring Boot 4
+        run: |
+          version=$(python3 -c "import xml.etree.ElementTree as ET; print(ET.parse('examples/spring-boot-order-notifications/pom.xml').findtext('{*}parent/{*}version'))")
+          ./mvnw --batch-mode --no-transfer-progress -pl spring-boot-starter -Ppackaged-jar surefire:test "-Dspring-boot.version=$version"
+
       - name: Read the version of this build
         run: echo "LIBRARY_VERSION=$(python3 -c "import xml.etree.ElementTree as ET; print(ET.parse('pom.xml').findtext('{*}properties/{*}revision'))")" >> "$GITHUB_ENV"
 
