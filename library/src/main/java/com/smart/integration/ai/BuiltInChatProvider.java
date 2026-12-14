@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.smart.integration.internal.TimedHttp;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -75,7 +76,7 @@ final class BuiltInChatProvider implements ChatProvider {
      */
     private String requestReply(HttpRequest request, Function<JsonObject, JsonElement> replyPath,
                                 Predicate<JsonObject> stoppedAtLimit) throws Exception {
-        HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+        HttpResponse<String> response = TimedHttp.send(httpClient, request);
         if (response.statusCode() != 200) {
             UUID requestId = UUID.randomUUID();
             log.warn("AI request to {} returned HTTP {} (requestId={})", provider, response.statusCode(), requestId);
@@ -177,8 +178,7 @@ final class BuiltInChatProvider implements ChatProvider {
         }
         requestBody.add("contents", contents);
 
-        // الباگ الأصلي: كان بيتجاهل رسالة الـ system تمامًا مع Gemini (لأنه كان بيعمل continue
-        // وميحطّهاش في أي مكان). الصح إنها تتبعت كـ systemInstruction منفصل.
+        // Gemini takes the system prompt as a separate systemInstruction, not as a message in contents.
         chat.messages().stream()
                 .filter(m -> "system".equals(m.role()))
                 .findFirst()

@@ -7,11 +7,14 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
+import org.springframework.boot.configurationmetadata.ConfigurationMetadataRepositoryJsonBuilder;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.Collections;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -20,6 +23,35 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class SmartIntegrationAutoConfigurationTest {
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
             .withConfiguration(AutoConfigurations.of(SmartIntegrationAutoConfiguration.class));
+
+    @EnableAutoConfiguration
+    static class Application {
+    }
+
+    @Test
+    void applicationsFindTheAutoConfigurationOnTheClasspath() {
+        new ApplicationContextRunner().withUserConfiguration(Application.class)
+                .withPropertyValues("smart-integration.ai.provider=local")
+                .run(context -> assertThat(context).hasSingleBean(SmartIntegrationClient.class));
+    }
+
+    @Test
+    void configurationMetadataListsEverySetting() throws Exception {
+        var metadata = ConfigurationMetadataRepositoryJsonBuilder.create();
+        for (var file : Collections.list(
+                getClass().getClassLoader().getResources("META-INF/spring-configuration-metadata.json"))) {
+            try (var json = file.openStream()) {
+                metadata.withJsonResource(json);
+            }
+        }
+        assertThat(metadata.build().getAllProperties().keySet().stream().filter(name -> name.startsWith("smart-integration.")))
+                .containsExactlyInAnyOrder(
+                        "smart-integration.ai.provider", "smart-integration.ai.api-key", "smart-integration.ai.endpoint",
+                        "smart-integration.ai.timeout", "smart-integration.ai.model", "smart-integration.ai.system-prompt",
+                        "smart-integration.ai.max-tokens", "smart-integration.ai.retries",
+                        "smart-integration.whatsapp.provider", "smart-integration.whatsapp.endpoint",
+                        "smart-integration.whatsapp.token", "smart-integration.whatsapp.timeout");
+    }
 
     @Test
     void localAiRequiresNoKeyAndWhatsAppIsOptional() {

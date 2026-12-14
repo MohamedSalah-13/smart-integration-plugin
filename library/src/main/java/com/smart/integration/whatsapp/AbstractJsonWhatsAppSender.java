@@ -2,7 +2,9 @@ package com.smart.integration.whatsapp;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.MissingNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.smart.integration.internal.TimedHttp;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -13,10 +15,9 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 
 /**
- * أساس مشترك للمزودين اللي بيبعتوا JSON عن طريق POST مع Bearer token
- * (UltraMsg مختلف عن دول لأنه form-encoded بدون Bearer، فبيفضل مستقل).
- * كل الفرق بين GenericSender/MetaCloudSender/WaSenderSender هو شكل الـ payload بس،
- * فده بيشيل التكرار اللي كان موجود في التلات كلاسات دول.
+ * The base for senders that POST a JSON payload with a Bearer token: Meta Cloud, WaSenderAPI, the generic gateway,
+ * and your own. A subclass builds the payload and may read the provider's message ID. UltraMsg sends a form with
+ * the token in it instead, so it does not extend this class.
  */
 public abstract class AbstractJsonWhatsAppSender implements WhatsAppSender {
 
@@ -54,15 +55,16 @@ public abstract class AbstractJsonWhatsAppSender implements WhatsAppSender {
     /** Posts a JSON payload with Bearer authentication and the configured request timeout. */
     protected final SendResult post(String apiUrl, String apiToken, ObjectNode payload) {
         log.debug("Sending WhatsApp message via {}", getClass().getSimpleName());
+        TrackedBody body = new TrackedBody(payload.toString());
         try {
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(apiUrl))
                     .timeout(timeout)
                     .header("Authorization", "Bearer " + apiToken)
                     .header("Content-Type", "application/json")
-                    .POST(HttpRequest.BodyPublishers.ofString(payload.toString()))
+                    .POST(body)
                     .build();
-            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> response = TimedHttp.send(client, request);
             SendResult result = mapResponse(response);
             if (!result.success()) {
                 log.warn("WhatsApp send via {} failed with HTTP {}", getClass().getSimpleName(), response.statusCode());
@@ -76,8 +78,23 @@ public abstract class AbstractJsonWhatsAppSender implements WhatsAppSender {
             log.warn("WhatsApp send via {} failed: {}", getClass().getSimpleName(), e.getClass().getSimpleName());
             // The JDK's message for a bad URL or header repeats the URL or the token, so it is not passed on.
             String detail = e instanceof IllegalArgumentException ? "invalid API URL or token" : e.getMessage();
-            return SendResult.error(e.getClass().getSimpleName() + ": " + detail);
+            return new SendResult(false, -1, e.getClass().getSimpleName() + ": " + detail, null, !body.withdraw());
         }
+    }
+
+    /**
+     * Reads the provider's answer. A 2xx response is an accepted message, unless its JSON body says
+     * {@code "success": false}. Override this when your gateway reports a rejected message another way, or when
+     * {@code success} means something else there.
+     */
+    @Override
+    public SendResult mapResponse(HttpResponse<String> response) {
+        SendResult result = WhatsAppSender.super.mapResponse(response);
+        if (!result.success()) return result;
+        JsonNode body = readJson(response.body());
+        if (body.path("success").asBoolean(true)) return result;
+        return SendResult.fail(result.statusCode(),
+                "HTTP " + result.statusCode() + " with success=false: " + failureReason(body));
     }
 
     /** Closes the HTTP client, waiting for sends in progress. A subclass that holds more resources calls this too. */
@@ -94,5 +111,27 @@ public abstract class AbstractJsonWhatsAppSender implements WhatsAppSender {
         } catch (Exception unreadable) {
             return null;
         }
+    }
+
+    private static JsonNode readJson(String body) {
+        try {
+            return JSON.readTree(body);
+        } catch (Exception notJson) {
+            return MissingNode.getInstance();
+        }
+    }
+
+    /**
+     * Returns only the provider's reason from a failure response, because the rest of the body can repeat the phone
+     * number or the message. An object under {@code message} is skipped for the same reason.
+     */
+    static String failureReason(JsonNode body) {
+        for (String field : new String[] {"errors", "error", "message"}) {
+            JsonNode value = body.path(field);
+            boolean details = value.isContainerNode() && !value.isEmpty() && !field.equals("message");
+            String reason = details ? value.toString() : value.asText("");
+            if (!reason.isBlank()) return reason;
+        }
+        return "no reason given";
     }
 }

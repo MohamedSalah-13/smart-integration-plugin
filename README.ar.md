@@ -13,16 +13,16 @@
 - **الذكاء الاصطناعي**: OpenAI, Google Gemini, Anthropic (Claude), Groq, أو موديل محلي عبر Ollama — بنفس الكود بغض النظر عن الـ provider.
 - **واتساب**: إرسال رسائل نصية عبر UltraMsg, Meta Cloud API, WaSenderAPI, أو أي provider تاني بيستخدم JSON + Bearer token (Generic).
 
-مبني بـ Java 21 و Maven.
+مبني بـ Java 21 و Maven. التغييرات في كل إصدار موجودة في [CHANGELOG.md](CHANGELOG.md) (بالإنجليزي).
 
 ## المتطلبات
 
 - Java 21+
-- Maven أو Gradle لاستخدام المكتبة. لبناء المشروع أو تشغيل الأمثلة استخدم الـMaven wrapper اللي في جذر المستودع (`./mvnw`، أو `mvnw.cmd` على Windows)، وهو بينزّل Maven 3.9.16 أول مرة. ولو عندك Maven 3.6+ متثبت هيشتغل برضه.
+- Maven أو Gradle لاستخدام المكتبة. لبناء المشروع أو تشغيل الأمثلة استخدم الـMaven wrapper اللي في جذر المستودع (`./mvnw`، أو `mvnw.cmd` على Windows)، وهو بينزّل Maven 3.10.2 أول مرة. ولو عندك Maven 3.9 أو أحدث متثبت هيشتغل برضه.
 
 ## التثبيت
 
-الإصدار **1.3.0** متاح على [Maven Central](https://central.sonatype.com/artifact/io.github.mohamedsalah-13/smart-integration-plugin/1.3.0).
+الإصدار **1.5.0** متاح على [Maven Central](https://central.sonatype.com/artifact/io.github.mohamedsalah-13/smart-integration-plugin/1.5.0).
 
 ### Maven
 
@@ -32,7 +32,7 @@
 <dependency>
     <groupId>io.github.mohamedsalah-13</groupId>
     <artifactId>smart-integration-plugin</artifactId>
-    <version>1.3.0</version>
+    <version>1.5.0</version>
 </dependency>
 ```
 
@@ -46,7 +46,7 @@ repositories {
 }
 
 dependencies {
-    implementation("io.github.mohamedsalah-13:smart-integration-plugin:1.3.0")
+    implementation("io.github.mohamedsalah-13:smart-integration-plugin:1.5.0")
 }
 ```
 
@@ -100,7 +100,7 @@ client.clearAIChat(phoneNumber); // "ابدأ من جديد"
 ### تشغيل الديمو على Windows بجافا 21 من غير Maven
 
 1. ثبّت Java 21. لو عندك أكتر من إصدار، اضبط `JAVA_HOME` على مجلد تثبيت Java 21.
-2. نزّل الملفين من الإصدار التجريبي 1.0.0-beta.4 في نفس المجلد واحتفظ بأسمائهما الأصلية: [ملف JAR التنفيذي](https://github.com/MohamedSalah-13/smart-integration-plugin/releases/download/rest-api-v1.0.0-beta.4/smart-integration-rest-api-1.0.0-beta.4.jar) و[سكربت تشغيل Windows](https://github.com/MohamedSalah-13/smart-integration-plugin/releases/download/rest-api-v1.0.0-beta.4/start-demo.cmd).
+2. نزّل الملفين من الإصدار التجريبي 1.0.0-beta.6 في نفس المجلد واحتفظ بأسمائهما الأصلية: [ملف JAR التنفيذي](https://github.com/MohamedSalah-13/smart-integration-plugin/releases/download/rest-api-v1.0.0-beta.6/smart-integration-rest-api-1.0.0-beta.6.jar) و[سكربت تشغيل Windows](https://github.com/MohamedSalah-13/smart-integration-plugin/releases/download/rest-api-v1.0.0-beta.6/start-demo.cmd).
 3. اضغط مرتين على `start-demo.cmd`. السكربت بيختار منفذ محلي متاح وبيفتح صفحة `/demo` في المتصفح تلقائيًا. لو المتصفح ما فتحش، انسخ الرابط من نافذة التشغيل.
 4. جرّب المحادثة بالعربي، أو أدخل رقم طلب ورقم مستلم لمعاينة إشعار استلام عبر واتساب من غير إرسال فعلي. لإيقاف الديمو، اضغط `Ctrl+C` في نافذة التشغيل.
 
@@ -118,13 +118,13 @@ client.clearAIChat(phoneNumber); // "ابدأ من جديد"
 
 ![يضبط Spring Boot العميل من application.yml ويتيحه للحقن](docs/images/spring-boot-configuration.png)
 
-أضف [حزمة الـStarter](https://central.sonatype.com/artifact/io.github.mohamedsalah-13/smart-integration-spring-boot-starter/1.3.0) إلى تطبيق يستخدم Java 21 وSpring Boot 3.5.
+أضف [حزمة الـStarter](https://central.sonatype.com/artifact/io.github.mohamedsalah-13/smart-integration-spring-boot-starter/1.5.0) إلى تطبيق يستخدم Java 21 وSpring Boot 3.5 أو 4. كل تعديل بيتختبر على Spring Boot 3.5.16 وعلى إصدار حالي من Spring Boot 4.
 
 ```xml
 <dependency>
     <groupId>io.github.mohamedsalah-13</groupId>
     <artifactId>smart-integration-spring-boot-starter</artifactId>
-    <version>1.3.0</version>
+    <version>1.5.0</version>
 </dependency>
 ```
 
@@ -172,8 +172,8 @@ var client = new SmartIntegrationClient.Builder()
         .build();
 ```
 
-- **AI** — نفّذ `ChatProvider.reply(ChatRequest)`. الطلب فيه الموديل ونسخة للقراءة من الرسائل بالترتيب، والمكتبة بتدير تاريخ الجلسة. استخدم `request.newHttpRequest()` للحصول على طلب HTTP بالرابط والمهلة المحدّدين، ثم أضف ترويسات المصادقة وصيغة البيانات الخاصة بخدمتك. لو بتستخدم SDK مختلف، مرّر له `endpoint()` و`timeout()`. لو التطبيق ما حدّدش موديل، المزوّد المخصّص بيستقبل `null` ويقدر يختار الموديل الافتراضي. وهو كمان بيحدد حد الرد بنفسه، فمن 1.4.0 `build()` بترفض `withAIMaxTokens` مع `withAIProvider`.
-- **واتساب** — نفّذ `WhatsAppSender` لو الخدمة ليها بروتوكول خاص، أو ورّث من `AbstractJsonWhatsAppSender` وخصّص `buildPayload` لو بتستخدم JSON وBearer. الـBuilder بينادي دالة الإنشاء مرة لكل عميل وبيمرّر لها المهلة. الـsender المخصّص مسؤول عن تطبيقها. المثال بيمرّرها إلى `super(timeout)`. خصّص `extractMessageId` عشان ترجّع معرّف الرسالة من رد JSON بتاع خدمتك، و`sendTemplate` لو خدمتك بتدعم رسائل القوالب.
+- **AI** — نفّذ `ChatProvider.reply(ChatRequest)`. الطلب فيه الموديل ونسخة للقراءة من الرسائل بالترتيب، والمكتبة بتدير تاريخ الجلسة. استخدم `request.newHttpRequest()` للحصول على طلب HTTP بالرابط والمهلة المحدّدين، ثم أضف ترويسات المصادقة وصيغة البيانات الخاصة بخدمتك. قبل Java 26، الـJDK بيطبّق المهلة دي لحد وصول ترويسات الرد بس، فحدّد بنفسك وقت قراءة محتوى الرد في المزوّد بتاعك. لو بتستخدم SDK مختلف، مرّر له `endpoint()` و`timeout()`. لو التطبيق ما حدّدش موديل، المزوّد المخصّص بيستقبل `null` ويقدر يختار الموديل الافتراضي. وهو كمان بيحدد حد الرد بنفسه، فمن 1.4.0 `build()` بترفض `withAIMaxTokens` مع `withAIProvider`.
+- **واتساب** — نفّذ `WhatsAppSender` لو الخدمة ليها بروتوكول خاص، أو ورّث من `AbstractJsonWhatsAppSender` وخصّص `buildPayload` لو بتستخدم JSON وBearer. الـBuilder بينادي دالة الإنشاء مرة لكل عميل وبيمرّر لها المهلة. الـsender المخصّص مسؤول عن تطبيقها. المثال بيمرّرها إلى `super(timeout)`. خصّص `extractMessageId` عشان ترجّع معرّف الرسالة من رد JSON بتاع خدمتك، و`sendTemplate` لو خدمتك بتدعم رسائل القوالب. من 1.5.0، رد 2xx فيه `"success": false` في الـJSON بيتحسب إرسال فاشل. لو خدمتك بتبلّغ عن رفض الرسالة بشكل تاني، خصّص `mapResponse`.
 
 تقدر تغيّر إعدادات مزوّد مدمج بنفس الطريقة. مثلًا لتشغيل Ollama على خادم الشبكة الداخلية:
 
@@ -185,7 +185,7 @@ var localAI = new SmartIntegrationClient.Builder()
         .build();
 ```
 
-المهلة تخص طلب HTTP الواحد لكل خدمة. القيم الافتراضية 60 ثانية للـAI و120 ثانية لـOllama، و15 ثانية لواتساب و20 ثانية لـUltraMsg. مزوّد AI مخصّص يحتاج رابطًا كاملًا عند بناء العميل. في واتساب، الرابط بيتحدّد مع اختيار المزوّد.
+المهلة تخص طلب HTTP الواحد لكل خدمة. من 1.5.0، المزوّدين والمرسِلين الجاهزين في المكتبة، وأي مرسِل بيورّث من `AbstractJsonWhatsAppSender`، بيطبّقوا المهلة على الطلب كله بما فيه محتوى الرد، فـ`close()` مش بتستنى أكتر من المهلة. الإصدارات الأقدم كانت بتوقف العد أول ما ترويسات الرد توصل. القيم الافتراضية 60 ثانية للـAI و120 ثانية لـOllama، و15 ثانية لواتساب و20 ثانية لـUltraMsg. مزوّد AI مخصّص يحتاج رابطًا كاملًا عند بناء العميل. في واتساب، الرابط بيتحدّد مع اختيار المزوّد.
 
 لتشغيل المثال واختباراته من جذر المستودع:
 
@@ -215,7 +215,7 @@ Maven بينزّل المكتبة المنشورة من Central عند أول ت
 
 كل عميل بيحتفظ بحد أقصى 1000 جلسة في الذاكرة. الجلسة بتنتهي بعد 30 دقيقة من الخمول، والتنظيف بيحصل عند طلب المحادثة التالي. عند امتلاء السعة بتخرج أقدم جلسة خاملة. لو كل الجلسات مشغولة، فتح جلسة جديدة بيرجع `AIServiceException` ويمكن إعادة المحاولة لاحقًا. الإرسال والمسح لنفس الجلسة بيتموا بالتتابع.
 
-لما طلب المحادثة يفشل، `askAI` بترمي `AIServiceException`. `statusCode()` بترجّع كود HTTP اللي رجّعه المزوّد، زي 401 لمفتاح مرفوض أو 429 لتجاوز حد الطلبات. بترجّع `AIServiceException.NO_STATUS` لو مفيش رد وصل أصلًا. `isRetryable()` بتكون `true` مع الأكواد 408 و429 و5xx، ومع انتهاء المهلة وأعطال الشبكة، ولما كل الجلسات تكون مشغولة. لو المزوّد رد بـHTTP 200 من غير نص رد، مثلًا لأنه حجب السؤال أو صرف حد التوكنز كله قبل ما يكتب، الطلب بيفشل بكود 200 وإعادة المحاولة مش هتفيد.
+لما طلب المحادثة يفشل، `askAI` بترمي `AIServiceException`. `statusCode()` بترجّع كود HTTP اللي رجّعه المزوّد، زي 401 لمفتاح مرفوض أو 429 لتجاوز حد الطلبات. بترجّع `AIServiceException.NO_STATUS` لو مفيش رد كامل وصل. `isRetryable()` بتكون `true` مع الأكواد 408 و429 و5xx، ومع انتهاء المهلة وأعطال الشبكة، ولما كل الجلسات تكون مشغولة. لو المزوّد رد بـHTTP 200 من غير نص رد، مثلًا لأنه حجب السؤال أو صرف حد التوكنز كله قبل ما يكتب، الطلب بيفشل بكود 200 وإعادة المحاولة مش هتفيد.
 
 ```java
 try {
@@ -243,6 +243,30 @@ try {
 | `GENERIC` | أي provider بيستخدم JSON + `Authorization: Bearer <token>` بحقلين `phone`/`message` |
 
 `sendWhatsAppMessage(phone, message)` بترجع `WhatsAppSender.SendResult` (`success`, `statusCode`, `errorMessage`, `messageId`) بدل ما ترمي استثناء، عشان تقدر تتعامل مع فشل الإرسال بسهولة. لو الرسالة اتقبلت، `messageId()` بترجّع معرّف الرسالة عند المزوّد عشان تطابقه مع تقارير التسليم بعدين. Meta Cloud وWaSenderAPI وUltraMsg بيرجّعوا معرّف. القيمة بتكون `null` مع `GENERIC` ولما الرد ميكونش فيه معرّف.
+
+### إمتى إعادة الإرسال آمنة
+
+من 1.5.0، `outcomeUnknown()` بتفرّق بين رسالة أكيد ما اتبعتتش ورسالة ممكن تكون وصلت لعميلك. المكتبة عمرها ما بتعيد إرسال رسالة واتساب من نفسها.
+
+| النتيجة | `success()` | `outcomeUnknown()` | أبعت تاني؟ |
+|---|---|---|---|
+| اتقبلت | `true` | `false` | لأ. العميل هيستلم الرسالة مرتين. |
+| ما اتبعتتش | `false` | `false` | أيوه. مش ممكن الرسالة تتكرر، لكن الإرسال هيفشل تاني لحد ما تصلّح السبب. |
+| مش معروفة | `false` | `true` | مش تلقائيًا. راجع سجل الرسائل أو تقارير التسليم عند المزوّد الأول. |
+
+```java
+var result = client.sendWhatsAppMessage(phoneNumber, "طلبك جاهز.");
+if (result.outcomeUnknown()) {
+    // الرسالة ممكن تكون اتبعتت. راجع المزوّد قبل ما تبعتها تاني.
+} else if (!result.success()) {
+    // أكيد ما اتبعتتش. صلّح السبب أو استنى، وبعدين ابعتها تاني.
+}
+```
+
+- **ما اتبعتتش** بتشمل أكواد HTTP 4xx، والرد اللي بيبلّغ عن فشل، والطلب اللي ما خرجش أصلًا، مثلًا بسبب رابط غلط أو اتصال مرفوض أو فشل الـTLS handshake. رد UltraMsg بيبلّغ عن الفشل بحقل `error` أو `"sent": "false"`. باقي المرسِلين الجاهزين، وأي مرسِل بيورّث من `AbstractJsonWhatsAppSender`، بيدوّروا على `"success": false`.
+- **مش معروفة** بتشمل انتهاء المهلة أو انقطاع الاتصال بعد بداية إرسال الطلب، وأكواد HTTP 5xx وأي كود تاني غير متوقع، ورد من UltraMsg مش JSON أو فيه `error` و`"sent": "true"` مع بعض.
+- **اتقبلت** مش معناها اتسلّمت. UltraMsg مثلًا [بيحط الرسائل في طابور](https://docs.ultramsg.com/api/post/messages/chat) طول ما الـinstance بتاعك مش مربوط بواتساب، وبيبعتها لما يبقى جاهز.
+- المرسِل المخصّص اللي بيرجّع `SendResult.fail(...)` أو `SendResult.error(...)` نتيجته بتتحدد من كود الحالة: الفشل بكود 2xx أو 4xx معناه ما اتبعتتش، والباقي مش معروف. الـconstructor بخمس قيم في `SendResult` بيحددها مباشرة.
 
 ### رسائل القوالب (Templates)
 
@@ -290,6 +314,12 @@ var sent = client.sendWhatsAppTemplate("+201234567890",
 | `MAVEN_GPG_PASSPHRASE` | عبارة مرور مفتاح التوقيع |
 
 ### نشر إصدار جديد
+
+تأكد أولًا أن مزوّدي الـAI الحقيقيين يقبلون الطلبات التي تبنيها المكتبة، ومنها حد التوكنز للرد. يرسل `LiveProviderCheck` طلبين قصيرين لكل مزوّد ضُبط مفتاحه (`OPENAI_API_KEY`، `GROQ_API_KEY`، `ANTHROPIC_API_KEY`، `GEMINI_API_KEY`؛ و`OLLAMA_MODEL` يضيف Ollama المحلي)، وتُحسب تكلفتها على هذه المفاتيح. ولا يعمل أبدًا مع البناء العادي.
+
+```bash
+./mvnw -pl library test -Dtest=LiveProviderCheck
+```
 
 اضبط `revision` في `pom.xml` الجذري على النسخة الجديدة من غير `-SNAPSHOT`، واضبط `smart-integration.version` في ملفي POM للمثالين على نفس النسخة. ارفع التغييرات، ثم انشر GitHub Release من نفس الـcommit بتاج يطابق النسخة الجديدة. التاج يقبل البادئة `v`. بعد الإصدار، اضبط `revision` على النسخة التالية مع `-SNAPSHOT`. [إنشاء GitHub Release](https://github.com/MohamedSalah-13/smart-integration-plugin/releases/new)
 

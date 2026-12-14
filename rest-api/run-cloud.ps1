@@ -14,7 +14,7 @@ $keyName = @{
     groq = 'GROQ_API_KEY'
 }[$Provider]
 
-$oldKey = $env:SMART_INTEGRATION_AI_APIKEY
+$oldKey = $env:SMART_INTEGRATION_AI_API_KEY
 try {
     $key = [Environment]::GetEnvironmentVariable($keyName)
     if ([string]::IsNullOrWhiteSpace($key)) {
@@ -22,7 +22,7 @@ try {
         $key = [System.Net.NetworkCredential]::new('', $secret).Password
     }
     if ([string]::IsNullOrWhiteSpace($key)) { throw "A provider API key is required." }
-    $env:SMART_INTEGRATION_AI_APIKEY = $key
+    $env:SMART_INTEGRATION_AI_API_KEY = $key
     $options = "--server.port=$Port --smart-integration.ai.provider=$Provider"
     if ($Model) {
         if ($Model -match '\s') { throw "Model IDs cannot contain whitespace." }
@@ -31,6 +31,6 @@ try {
     & mvn -f (Join-Path $PSScriptRoot 'pom.xml') spring-boot:run "-Dspring-boot.run.arguments=$options"
     $result = $LASTEXITCODE
 } finally {
-    $env:SMART_INTEGRATION_AI_APIKEY = $oldKey
+    $env:SMART_INTEGRATION_AI_API_KEY = $oldKey
 }
 exit $result
