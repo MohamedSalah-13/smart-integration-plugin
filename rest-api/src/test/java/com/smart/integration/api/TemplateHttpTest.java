@@ -148,7 +148,8 @@ class TemplateHttpTest {
                 "orders-template-key"), String.class);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_GATEWAY);
-        assertThat(response.getBody()).contains("Provider request failed").doesNotContain("private", "132001", "meta-test-token");
+        assertThat(response.getBody()).contains("Provider request failed", "\"outcomeUnknown\":false")
+                .doesNotContain("private", "132001", "meta-test-token");
     }
 
     /**

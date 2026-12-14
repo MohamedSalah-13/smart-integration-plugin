@@ -14,7 +14,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * key authenticate, so integration.api.keys bounds the number of clients.
  * <p>
  * The clients are not closed when the service stops. The process ends anyway, and SmartIntegrationClient.close()
- * waits without a limit for a provider that went silent in the middle of a reply, which would hold up the exit.
+ * would first wait for the AI requests in progress, each up to the AI timeout, which would hold up the exit.
  */
 @Component
 @Profile("!demo")
