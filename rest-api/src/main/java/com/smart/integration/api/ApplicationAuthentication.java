@@ -45,6 +45,11 @@ class ApplicationAuthentication implements WebMvcConfigurer, HandlerInterceptor 
             if (!app.matches("[a-z0-9_-]+") || key.isBlank() || !key.equals(key.strip())) {
                 throw new IllegalArgumentException("Invalid application ID or API key configuration");
             }
+            // Spring leaves ${NAME} as it is when nothing sets NAME. That text would then work as the key.
+            if (key.contains("${")) {
+                throw new IllegalArgumentException("integration.api.keys." + app
+                        + " contains \"${\". Set the variable it refers to, or use a key without \"${\"");
+            }
             if (applications.putIfAbsent(fingerprint(key), app) != null) {
                 throw new IllegalArgumentException("Each application requires a unique API key");
             }

@@ -22,7 +22,7 @@
 
 ## التثبيت
 
-الإصدار **1.4.0** متاح على [Maven Central](https://central.sonatype.com/artifact/io.github.mohamedsalah-13/smart-integration-plugin/1.4.0).
+الإصدار **1.5.0** متاح على [Maven Central](https://central.sonatype.com/artifact/io.github.mohamedsalah-13/smart-integration-plugin/1.5.0).
 
 ### Maven
 
@@ -32,7 +32,7 @@
 <dependency>
     <groupId>io.github.mohamedsalah-13</groupId>
     <artifactId>smart-integration-plugin</artifactId>
-    <version>1.4.0</version>
+    <version>1.5.0</version>
 </dependency>
 ```
 
@@ -46,7 +46,7 @@ repositories {
 }
 
 dependencies {
-    implementation("io.github.mohamedsalah-13:smart-integration-plugin:1.4.0")
+    implementation("io.github.mohamedsalah-13:smart-integration-plugin:1.5.0")
 }
 ```
 
@@ -100,7 +100,7 @@ client.clearAIChat(phoneNumber); // "ابدأ من جديد"
 ### تشغيل الديمو على Windows بجافا 21 من غير Maven
 
 1. ثبّت Java 21. لو عندك أكتر من إصدار، اضبط `JAVA_HOME` على مجلد تثبيت Java 21.
-2. نزّل الملفين من الإصدار التجريبي 1.0.0-beta.5 في نفس المجلد واحتفظ بأسمائهما الأصلية: [ملف JAR التنفيذي](https://github.com/MohamedSalah-13/smart-integration-plugin/releases/download/rest-api-v1.0.0-beta.5/smart-integration-rest-api-1.0.0-beta.5.jar) و[سكربت تشغيل Windows](https://github.com/MohamedSalah-13/smart-integration-plugin/releases/download/rest-api-v1.0.0-beta.5/start-demo.cmd).
+2. نزّل الملفين من الإصدار التجريبي 1.0.0-beta.6 في نفس المجلد واحتفظ بأسمائهما الأصلية: [ملف JAR التنفيذي](https://github.com/MohamedSalah-13/smart-integration-plugin/releases/download/rest-api-v1.0.0-beta.6/smart-integration-rest-api-1.0.0-beta.6.jar) و[سكربت تشغيل Windows](https://github.com/MohamedSalah-13/smart-integration-plugin/releases/download/rest-api-v1.0.0-beta.6/start-demo.cmd).
 3. اضغط مرتين على `start-demo.cmd`. السكربت بيختار منفذ محلي متاح وبيفتح صفحة `/demo` في المتصفح تلقائيًا. لو المتصفح ما فتحش، انسخ الرابط من نافذة التشغيل.
 4. جرّب المحادثة بالعربي، أو أدخل رقم طلب ورقم مستلم لمعاينة إشعار استلام عبر واتساب من غير إرسال فعلي. لإيقاف الديمو، اضغط `Ctrl+C` في نافذة التشغيل.
 
@@ -118,13 +118,13 @@ client.clearAIChat(phoneNumber); // "ابدأ من جديد"
 
 ![يضبط Spring Boot العميل من application.yml ويتيحه للحقن](docs/images/spring-boot-configuration.png)
 
-أضف [حزمة الـStarter](https://central.sonatype.com/artifact/io.github.mohamedsalah-13/smart-integration-spring-boot-starter/1.4.0) إلى تطبيق يستخدم Java 21 وSpring Boot 3.5 أو 4. كل تعديل بيتختبر على Spring Boot 3.5.16 وعلى إصدار حالي من Spring Boot 4.
+أضف [حزمة الـStarter](https://central.sonatype.com/artifact/io.github.mohamedsalah-13/smart-integration-spring-boot-starter/1.5.0) إلى تطبيق يستخدم Java 21 وSpring Boot 3.5 أو 4. كل تعديل بيتختبر على Spring Boot 3.5.16 وعلى إصدار حالي من Spring Boot 4.
 
 ```xml
 <dependency>
     <groupId>io.github.mohamedsalah-13</groupId>
     <artifactId>smart-integration-spring-boot-starter</artifactId>
-    <version>1.4.0</version>
+    <version>1.5.0</version>
 </dependency>
 ```
 
@@ -173,7 +173,7 @@ var client = new SmartIntegrationClient.Builder()
 ```
 
 - **AI** — نفّذ `ChatProvider.reply(ChatRequest)`. الطلب فيه الموديل ونسخة للقراءة من الرسائل بالترتيب، والمكتبة بتدير تاريخ الجلسة. استخدم `request.newHttpRequest()` للحصول على طلب HTTP بالرابط والمهلة المحدّدين، ثم أضف ترويسات المصادقة وصيغة البيانات الخاصة بخدمتك. قبل Java 26، الـJDK بيطبّق المهلة دي لحد وصول ترويسات الرد بس، فحدّد بنفسك وقت قراءة محتوى الرد في المزوّد بتاعك. لو بتستخدم SDK مختلف، مرّر له `endpoint()` و`timeout()`. لو التطبيق ما حدّدش موديل، المزوّد المخصّص بيستقبل `null` ويقدر يختار الموديل الافتراضي. وهو كمان بيحدد حد الرد بنفسه، فمن 1.4.0 `build()` بترفض `withAIMaxTokens` مع `withAIProvider`.
-- **واتساب** — نفّذ `WhatsAppSender` لو الخدمة ليها بروتوكول خاص، أو ورّث من `AbstractJsonWhatsAppSender` وخصّص `buildPayload` لو بتستخدم JSON وBearer. الـBuilder بينادي دالة الإنشاء مرة لكل عميل وبيمرّر لها المهلة. الـsender المخصّص مسؤول عن تطبيقها. المثال بيمرّرها إلى `super(timeout)`. خصّص `extractMessageId` عشان ترجّع معرّف الرسالة من رد JSON بتاع خدمتك، و`sendTemplate` لو خدمتك بتدعم رسائل القوالب.
+- **واتساب** — نفّذ `WhatsAppSender` لو الخدمة ليها بروتوكول خاص، أو ورّث من `AbstractJsonWhatsAppSender` وخصّص `buildPayload` لو بتستخدم JSON وBearer. الـBuilder بينادي دالة الإنشاء مرة لكل عميل وبيمرّر لها المهلة. الـsender المخصّص مسؤول عن تطبيقها. المثال بيمرّرها إلى `super(timeout)`. خصّص `extractMessageId` عشان ترجّع معرّف الرسالة من رد JSON بتاع خدمتك، و`sendTemplate` لو خدمتك بتدعم رسائل القوالب. من 1.5.0، رد 2xx فيه `"success": false` في الـJSON بيتحسب إرسال فاشل. لو خدمتك بتبلّغ عن رفض الرسالة بشكل تاني، خصّص `mapResponse`.
 
 تقدر تغيّر إعدادات مزوّد مدمج بنفس الطريقة. مثلًا لتشغيل Ollama على خادم الشبكة الداخلية:
 
@@ -243,6 +243,30 @@ try {
 | `GENERIC` | أي provider بيستخدم JSON + `Authorization: Bearer <token>` بحقلين `phone`/`message` |
 
 `sendWhatsAppMessage(phone, message)` بترجع `WhatsAppSender.SendResult` (`success`, `statusCode`, `errorMessage`, `messageId`) بدل ما ترمي استثناء، عشان تقدر تتعامل مع فشل الإرسال بسهولة. لو الرسالة اتقبلت، `messageId()` بترجّع معرّف الرسالة عند المزوّد عشان تطابقه مع تقارير التسليم بعدين. Meta Cloud وWaSenderAPI وUltraMsg بيرجّعوا معرّف. القيمة بتكون `null` مع `GENERIC` ولما الرد ميكونش فيه معرّف.
+
+### إمتى إعادة الإرسال آمنة
+
+من 1.5.0، `outcomeUnknown()` بتفرّق بين رسالة أكيد ما اتبعتتش ورسالة ممكن تكون وصلت لعميلك. المكتبة عمرها ما بتعيد إرسال رسالة واتساب من نفسها.
+
+| النتيجة | `success()` | `outcomeUnknown()` | أبعت تاني؟ |
+|---|---|---|---|
+| اتقبلت | `true` | `false` | لأ. العميل هيستلم الرسالة مرتين. |
+| ما اتبعتتش | `false` | `false` | أيوه. مش ممكن الرسالة تتكرر، لكن الإرسال هيفشل تاني لحد ما تصلّح السبب. |
+| مش معروفة | `false` | `true` | مش تلقائيًا. راجع سجل الرسائل أو تقارير التسليم عند المزوّد الأول. |
+
+```java
+var result = client.sendWhatsAppMessage(phoneNumber, "طلبك جاهز.");
+if (result.outcomeUnknown()) {
+    // الرسالة ممكن تكون اتبعتت. راجع المزوّد قبل ما تبعتها تاني.
+} else if (!result.success()) {
+    // أكيد ما اتبعتتش. صلّح السبب أو استنى، وبعدين ابعتها تاني.
+}
+```
+
+- **ما اتبعتتش** بتشمل أكواد HTTP 4xx، والرد اللي بيبلّغ عن فشل، والطلب اللي ما خرجش أصلًا، مثلًا بسبب رابط غلط أو اتصال مرفوض أو فشل الـTLS handshake. رد UltraMsg بيبلّغ عن الفشل بحقل `error` أو `"sent": "false"`. باقي المرسِلين الجاهزين، وأي مرسِل بيورّث من `AbstractJsonWhatsAppSender`، بيدوّروا على `"success": false`.
+- **مش معروفة** بتشمل انتهاء المهلة أو انقطاع الاتصال بعد بداية إرسال الطلب، وأكواد HTTP 5xx وأي كود تاني غير متوقع، ورد من UltraMsg مش JSON أو فيه `error` و`"sent": "true"` مع بعض.
+- **اتقبلت** مش معناها اتسلّمت. UltraMsg مثلًا [بيحط الرسائل في طابور](https://docs.ultramsg.com/api/post/messages/chat) طول ما الـinstance بتاعك مش مربوط بواتساب، وبيبعتها لما يبقى جاهز.
+- المرسِل المخصّص اللي بيرجّع `SendResult.fail(...)` أو `SendResult.error(...)` نتيجته بتتحدد من كود الحالة: الفشل بكود 2xx أو 4xx معناه ما اتبعتتش، والباقي مش معروف. الـconstructor بخمس قيم في `SendResult` بيحددها مباشرة.
 
 ### رسائل القوالب (Templates)
 

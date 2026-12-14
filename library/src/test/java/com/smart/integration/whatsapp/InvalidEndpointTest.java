@@ -18,6 +18,7 @@ class InvalidEndpointTest {
             WhatsAppSender.SendResult result = sender.send(apiUrl, "token", "+201234567890", "hi");
 
             assertFalse(result.success(), apiUrl);
+            assertFalse(result.outcomeUnknown(), "nothing was sent to " + apiUrl);
             assertEquals(-1, result.statusCode(), apiUrl);
             assertTrue(result.errorMessage().startsWith("IllegalArgumentException: invalid API URL"), result.errorMessage());
             assertFalse(result.errorMessage().contains("SECRET"), result.errorMessage());
@@ -31,6 +32,7 @@ class InvalidEndpointTest {
                 .send("https://example.test/send", "SECRET\nX", "+201234567890", "hi");
 
         assertFalse(result.success());
+        assertFalse(result.outcomeUnknown());
         assertEquals("IllegalArgumentException: invalid API URL or token", result.errorMessage());
     }
 }

@@ -22,7 +22,7 @@ The library is built with Java 21 and Maven. [CHANGELOG.md](CHANGELOG.md) lists 
 
 ## Installation
 
-Version **1.4.0** is available on [Maven Central](https://central.sonatype.com/artifact/io.github.mohamedsalah-13/smart-integration-plugin/1.4.0).
+Version **1.5.0** is available on [Maven Central](https://central.sonatype.com/artifact/io.github.mohamedsalah-13/smart-integration-plugin/1.5.0).
 
 ### Maven
 
@@ -32,7 +32,7 @@ Add the dependency inside `<dependencies>` in your project's `pom.xml`.
 <dependency>
     <groupId>io.github.mohamedsalah-13</groupId>
     <artifactId>smart-integration-plugin</artifactId>
-    <version>1.4.0</version>
+    <version>1.5.0</version>
 </dependency>
 ```
 
@@ -46,7 +46,7 @@ repositories {
 }
 
 dependencies {
-    implementation("io.github.mohamedsalah-13:smart-integration-plugin:1.4.0")
+    implementation("io.github.mohamedsalah-13:smart-integration-plugin:1.5.0")
 }
 ```
 
@@ -100,7 +100,7 @@ Messages in one session are answered one at a time, and different sessions run i
 ### Run the Windows demo with Java 21 (no Maven required)
 
 1. Install Java 21. If you have several Java versions, set `JAVA_HOME` to your Java 21 installation folder.
-2. Download both files from REST API 1.0.0-beta.5 into the same folder and keep their original names: [executable JAR](https://github.com/MohamedSalah-13/smart-integration-plugin/releases/download/rest-api-v1.0.0-beta.5/smart-integration-rest-api-1.0.0-beta.5.jar) and [Windows launcher](https://github.com/MohamedSalah-13/smart-integration-plugin/releases/download/rest-api-v1.0.0-beta.5/start-demo.cmd).
+2. Download both files from REST API 1.0.0-beta.6 into the same folder and keep their original names: [executable JAR](https://github.com/MohamedSalah-13/smart-integration-plugin/releases/download/rest-api-v1.0.0-beta.6/smart-integration-rest-api-1.0.0-beta.6.jar) and [Windows launcher](https://github.com/MohamedSalah-13/smart-integration-plugin/releases/download/rest-api-v1.0.0-beta.6/start-demo.cmd).
 3. Double-click `start-demo.cmd`. It picks an available local port and opens `/demo` in your browser. If the browser does not open, copy the URL printed in the console.
 4. Try the Arabic chat or enter an order ID and phone number to preview a WhatsApp pickup notification. The preview sends no messages. Press `Ctrl+C` in the console to stop the demo.
 
@@ -118,13 +118,13 @@ Run the standalone HTTP service to call AI chat and send WhatsApp messages from 
 
 ![Spring Boot binds application.yml to a SmartIntegrationClient bean](docs/images/spring-boot-configuration.png)
 
-Add the [starter](https://central.sonatype.com/artifact/io.github.mohamedsalah-13/smart-integration-spring-boot-starter/1.4.0) to the dependencies of your Java 21 application on Spring Boot 3.5 or 4. Every change is tested on Spring Boot 3.5.16 and a current Spring Boot 4 release.
+Add the [starter](https://central.sonatype.com/artifact/io.github.mohamedsalah-13/smart-integration-spring-boot-starter/1.5.0) to the dependencies of your Java 21 application on Spring Boot 3.5 or 4. Every change is tested on Spring Boot 3.5.16 and a current Spring Boot 4 release.
 
 ```xml
 <dependency>
     <groupId>io.github.mohamedsalah-13</groupId>
     <artifactId>smart-integration-spring-boot-starter</artifactId>
-    <version>1.4.0</version>
+    <version>1.5.0</version>
 </dependency>
 ```
 
@@ -173,7 +173,7 @@ var client = new SmartIntegrationClient.Builder()
 ```
 
 - **AI**. Implement `ChatProvider.reply(ChatRequest)`. The request contains the model and a read-only, ordered list of messages. The library manages session history. Use `request.newHttpRequest()` to apply the configured endpoint and timeout, then add the authentication headers and payload your service expects. Before Java 26, the JDK applies that timeout only until the response headers arrive, so limit the time your provider spends reading the body. If you use another SDK, pass it `endpoint()` and `timeout()`. A custom provider receives a null model when the application leaves it unspecified and can supply its own default. It also sets its own reply limit: from 1.4.0, `build()` rejects `withAIMaxTokens` combined with `withAIProvider`.
-- **WhatsApp**. Implement `WhatsAppSender` for a custom protocol. For a JSON gateway with Bearer authentication, extend `AbstractJsonWhatsAppSender` and override `buildPayload`. The builder calls the sender factory once per client and passes it the request timeout. The sender must apply that timeout, as the example does with `super(timeout)`. Override `extractMessageId` to return your gateway's message ID from its JSON response, and `sendTemplate` if your gateway has template messages.
+- **WhatsApp**. Implement `WhatsAppSender` for a custom protocol. For a JSON gateway with Bearer authentication, extend `AbstractJsonWhatsAppSender` and override `buildPayload`. The builder calls the sender factory once per client and passes it the request timeout. The sender must apply that timeout, as the example does with `super(timeout)`. Override `extractMessageId` to return your gateway's message ID from its JSON response, and `sendTemplate` if your gateway has template messages. From 1.5.0, a 2xx answer whose JSON says `"success": false` is a failed send. If your gateway reports a rejected message another way, override `mapResponse`.
 
 You can also configure built-in providers. For example, connect to an Ollama server on your internal network with the following settings.
 
@@ -243,6 +243,30 @@ For built-in AI request failures, library logs include the provider, an independ
 | `GENERIC` | JSON gateway accepting `phone` and `message` fields with an `Authorization: Bearer <token>` header |
 
 Check the `WhatsAppSender.SendResult` returned by `sendWhatsAppMessage(phone, message)` for the success flag, status code, and error message. For an accepted message, `messageId()` returns the provider's message ID so you can match later delivery reports. Meta Cloud, WaSenderAPI, and UltraMsg return one. It is null for `GENERIC` and whenever the response carries no ID.
+
+### When sending again is safe
+
+From 1.5.0, `outcomeUnknown()` tells a message that was certainly not sent from one that may have reached your customer. The library never sends a WhatsApp message again by itself.
+
+| Outcome | `success()` | `outcomeUnknown()` | Send again? |
+|---|---|---|---|
+| Accepted | `true` | `false` | No. The customer would get the message twice. |
+| Not sent | `false` | `false` | Yes. It cannot duplicate the message, but fails again until you fix the cause. |
+| Unknown | `false` | `true` | Not automatically. Check the provider's message log or delivery reports first. |
+
+```java
+var result = client.sendWhatsAppMessage(phoneNumber, "Your order is ready.");
+if (result.outcomeUnknown()) {
+    // The message may have been sent. Check with the provider before sending it again.
+} else if (!result.success()) {
+    // Certainly not sent. Fix the cause or wait, then send it again.
+}
+```
+
+- **Not sent** covers an HTTP 4xx status, an answer that reports a failure, and a request that never left, for example because of a bad URL, a refused connection, or a failed TLS handshake. An UltraMsg answer reports a failure with an `error` field or `"sent": "false"`. All other built-in senders, and yours that extend `AbstractJsonWhatsAppSender`, look for `"success": false`.
+- **Unknown** covers a timeout or lost connection after the request started, HTTP 5xx and other unexpected statuses, and an UltraMsg answer that is not JSON or holds both an `error` and `"sent": "true"`.
+- **Accepted** does not mean delivered. UltraMsg, for example, [queues messages](https://docs.ultramsg.com/api/post/messages/chat) while your WhatsApp instance is not authorized and sends them once it is ready.
+- A custom sender that builds results with `SendResult.fail(...)` or `SendResult.error(...)` gets the outcome from the status: 2xx and 4xx failures are not sent, and the rest are unknown. The five-argument `SendResult` constructor sets it directly.
 
 ### Template messages
 
