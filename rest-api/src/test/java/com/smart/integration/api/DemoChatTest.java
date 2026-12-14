@@ -2,19 +2,23 @@ package com.smart.integration.api;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.resttestclient.TestRestTemplate;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.context.ActiveProfiles;
 
 import java.util.Map;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 @ActiveProfiles("demo")
+@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class DemoChatTest {
     @Autowired TestRestTemplate http;
+    @Autowired Optional<ApplicationChatClients> applicationClients;
 
     @Test
     void servesArabicChatPage() {
@@ -48,6 +52,16 @@ class DemoChatTest {
         assertThat(chat("order", "مرحبا")).isEqualTo("رد تجريبي محلي. رسالتك: مرحبا");
         assertThat(chat("another", "Hello")).isEqualTo("رد تجريبي محلي. رسالتك: Hello");
         assertThat(chat("order", "متابعة")).isEqualTo("رد تجريبي محلي. رسالتك: متابعة\nرسالتك السابقة: مرحبا");
+    }
+
+    @Test
+    void demoUsesItsOwnClientAndTheBodyLimit() {
+        assertThat(applicationClients).isEmpty();
+
+        var oversized = http.postForEntity("/api/v1/ai/chat", Map.of("sessionId", "large",
+                "message", "a".repeat(RequestSizeLimit.DEFAULT_MAX_REQUEST_BYTES)), String.class);
+        assertThat(oversized.getStatusCode()).isEqualTo(HttpStatus.CONTENT_TOO_LARGE);
+        assertThat(chat("large", "Hello")).isEqualTo("رد تجريبي محلي. رسالتك: Hello");
     }
 
     private String chat(String session, String message) {

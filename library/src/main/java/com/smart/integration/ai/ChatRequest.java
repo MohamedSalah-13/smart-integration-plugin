@@ -11,7 +11,10 @@ public record ChatRequest(URI endpoint, Duration timeout, String model, List<Cha
         messages = List.copyOf(messages);
     }
 
-    /** Starts an HTTP request with the consumer's full service URI and request deadline. */
+    /**
+     * Starts an HTTP request with the consumer's full service URI and timeout. Before Java 26, the JDK applies that
+     * timeout only until the response headers arrive, so a custom provider has to limit how long it reads the body.
+     */
     public HttpRequest.Builder newHttpRequest() {
         return HttpRequest.newBuilder(endpoint).timeout(timeout);
     }

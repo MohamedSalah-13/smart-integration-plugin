@@ -3,6 +3,10 @@ package com.smart.integration.whatsapp;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -28,6 +32,26 @@ class InterruptedSendTest {
             assertFalse(result.success());
             assertEquals(-1, result.statusCode());
             assertTrue(result.errorMessage().startsWith("InterruptedException"), result.errorMessage());
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(WhatsAppProvider.class)
+    void sendInterruptedAfterTheMessageArrivedIsUnknown(WhatsAppProvider provider) throws Exception {
+        var arrived = new CountDownLatch(1);
+        try (MockHttpServer mock = MockHttpServer.start(exchange -> {
+            MockHttpServer.readBody(exchange); // No answer, so the sender keeps waiting.
+            arrived.countDown();
+        })) {
+            var result = new CompletableFuture<WhatsAppSender.SendResult>();
+            Thread caller = Thread.ofVirtual().start(() -> result.complete(
+                    WhatsAppSenderFactory.create(provider).send(mock.baseUrl(), "token", "+201234567890", "hi")));
+            assertTrue(arrived.await(10, TimeUnit.SECONDS));
+
+            caller.interrupt();
+
+            assertFalse(result.get(10, TimeUnit.SECONDS).success());
+            assertTrue(result.get().outcomeUnknown(), "the provider had the message");
         }
     }
 }

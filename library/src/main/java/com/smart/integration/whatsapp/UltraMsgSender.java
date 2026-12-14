@@ -2,6 +2,7 @@ package com.smart.integration.whatsapp;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.smart.integration.internal.TimedHttp;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -14,9 +15,8 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 
 /**
- * UltraMsg بيستخدم form-encoded body بدون Authorization header (التوكن بيتبعت
- * كـ form field)، فمختلف كفاية عن باقي الـ senders إنه يفضل مستقل بدل الوراثة
- * من AbstractJsonWhatsAppSender.
+ * Sends through UltraMsg, which takes a form-encoded body with the token as a form field and no Authorization
+ * header. That is why it does not extend {@link AbstractJsonWhatsAppSender}.
  */
 public class UltraMsgSender implements WhatsAppSender {
 
@@ -48,30 +48,35 @@ public class UltraMsgSender implements WhatsAppSender {
                 + "&body=" + URLEncoder.encode(message, StandardCharsets.UTF_8);
 
         log.debug("Sending WhatsApp message via UltraMsg");
+        TrackedBody requestBody = new TrackedBody(form);
         try {
             HttpRequest request = HttpRequest.newBuilder()
                     .uri(URI.create(apiUrl))
                     .timeout(timeout)
                     .header("Content-Type", "application/x-www-form-urlencoded")
-                    .POST(HttpRequest.BodyPublishers.ofString(form))
+                    .POST(requestBody)
                     .build();
-            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+            HttpResponse<String> response = TimedHttp.send(client, request);
             int code = response.statusCode();
             String body = response.body() == null ? "" : response.body();
 
             if (code >= 200 && code < 300) {
                 try {
                     JsonNode root = JSON.readTree(body);
-                    if (root.has("error")) {
+                    // UltraMsg's API reference shows no responses. Its blog shows {"sent":"true","message":"ok","id":1}
+                    // for an accepted message, where "sent" is text.
+                    if (root.has("error") || !root.path("sent").asBoolean(true)) {
                         log.warn("UltraMsg reported a send failure (HTTP {})", code);
-                        return SendResult.fail(code, "UltraMsg error: " + root.get("error").asText());
+                        // An error next to "sent":"true" does not say which of the two is right.
+                        return new SendResult(false, code,
+                                "UltraMsg error: " + AbstractJsonWhatsAppSender.failureReason(root), null,
+                                root.path("sent").asBoolean(false));
                     }
-                    // UltraMsg's documentation shows no response sample. Accepted sends have carried a top-level "id".
                     String id = root.path("id").asText(null);
                     return SendResult.ok(code, id == null || id.isBlank() ? null : id);
                 } catch (Exception parseEx) {
                     log.warn("UltraMsg returned an unexpected response body");
-                    return SendResult.fail(code, "Unexpected response: " + body);
+                    return new SendResult(false, code, "Unexpected response: " + body, null, true);
                 }
             }
             log.warn("UltraMsg send failed with HTTP {}", code);
@@ -82,7 +87,8 @@ public class UltraMsgSender implements WhatsAppSender {
             log.warn("UltraMsg send failed: {}", e.getClass().getSimpleName());
             // The JDK's message for a bad URL repeats it, and UltraMsg URLs carry the instance ID.
             String detail = e instanceof IllegalArgumentException ? "invalid API URL" : e.getMessage();
-            return SendResult.error(e.getClass().getSimpleName() + ": " + detail);
+            return new SendResult(false, -1, e.getClass().getSimpleName() + ": " + detail, null,
+                    !requestBody.withdraw());
         }
     }
 }

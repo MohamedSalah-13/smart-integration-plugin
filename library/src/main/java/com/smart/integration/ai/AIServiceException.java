@@ -6,14 +6,14 @@ import java.util.Optional;
 
 /**
  * Thrown when a chat request does not produce a reply: the provider returned an error status,
- * the response had no reply text, or the request failed before any response arrived.
+ * the response had no reply text, or the request failed before a complete response arrived.
  * <p>
  * Use {@link #statusCode()} to tell failures apart, such as 401 for a rejected key or 429 for a rate limit,
  * and {@link #isRetryable()} to decide whether sending the same message again later can succeed.
  */
 public class AIServiceException extends Exception {
 
-    /** The {@link #statusCode()} of a failure that has no HTTP response, such as a timeout. */
+    /** The {@link #statusCode()} of a failure without a complete HTTP response, such as a timeout. */
     public static final int NO_STATUS = -1;
 
     private final int statusCode;
@@ -51,7 +51,7 @@ public class AIServiceException extends Exception {
         this.retryAfter = retryAfter;
     }
 
-    /** The provider's HTTP status, or {@link #NO_STATUS} when the request failed without a response. */
+    /** The provider's HTTP status, or {@link #NO_STATUS} when no complete response arrived. */
     public int statusCode() {
         return statusCode;
     }
