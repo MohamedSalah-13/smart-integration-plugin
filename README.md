@@ -22,7 +22,7 @@ The library is built with Java 21 and Maven. [CHANGELOG.md](CHANGELOG.md) lists 
 
 ## Installation
 
-Version **1.4.0** is available on [Maven Central](https://central.sonatype.com/artifact/io.github.mohamedsalah-13/smart-integration-plugin/1.4.0).
+Version **1.5.0** is available on [Maven Central](https://central.sonatype.com/artifact/io.github.mohamedsalah-13/smart-integration-plugin/1.5.0).
 
 ### Maven
 
@@ -32,7 +32,7 @@ Add the dependency inside `<dependencies>` in your project's `pom.xml`.
 <dependency>
     <groupId>io.github.mohamedsalah-13</groupId>
     <artifactId>smart-integration-plugin</artifactId>
-    <version>1.4.0</version>
+    <version>1.5.0</version>
 </dependency>
 ```
 
@@ -46,7 +46,7 @@ repositories {
 }
 
 dependencies {
-    implementation("io.github.mohamedsalah-13:smart-integration-plugin:1.4.0")
+    implementation("io.github.mohamedsalah-13:smart-integration-plugin:1.5.0")
 }
 ```
 
@@ -118,13 +118,13 @@ Run the standalone HTTP service to call AI chat and send WhatsApp messages from 
 
 ![Spring Boot binds application.yml to a SmartIntegrationClient bean](docs/images/spring-boot-configuration.png)
 
-Add the [starter](https://central.sonatype.com/artifact/io.github.mohamedsalah-13/smart-integration-spring-boot-starter/1.4.0) to the dependencies of your Java 21 application on Spring Boot 3.5 or 4. Every change is tested on Spring Boot 3.5.16 and a current Spring Boot 4 release.
+Add the [starter](https://central.sonatype.com/artifact/io.github.mohamedsalah-13/smart-integration-spring-boot-starter/1.5.0) to the dependencies of your Java 21 application on Spring Boot 3.5 or 4. Every change is tested on Spring Boot 3.5.16 and a current Spring Boot 4 release.
 
 ```xml
 <dependency>
     <groupId>io.github.mohamedsalah-13</groupId>
     <artifactId>smart-integration-spring-boot-starter</artifactId>
-    <version>1.4.0</version>
+    <version>1.5.0</version>
 </dependency>
 ```
 

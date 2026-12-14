@@ -42,12 +42,12 @@
 
     <properties>
         <!-- The single version of the parent, library and starter. Releases drop -SNAPSHOT. -->
-        <revision>1.5.0-SNAPSHOT</revision>
+        <revision>1.5.0</revision>
         <maven.compiler.release>21</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <!-- Timestamp for reproducible archives. Maven 3.10 defaults it to 1980, which also puts 1980
              in the Javadoc copyright line. Set it to the release date when releasing. -->
-        <project.build.outputTimestamp>2026-12-10T00:00:00Z</project.build.outputTimestamp>
+        <project.build.outputTimestamp>2026-12-14T00:00:00Z</project.build.outputTimestamp>
     </properties>
 
     <build>
