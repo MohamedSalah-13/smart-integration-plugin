@@ -110,7 +110,7 @@ class IntegrationController {
     }
 
     private static SendReceipt receipt(SendResult result) {
-        if (!result.success()) throw new WhatsAppSendException();
+        if (!result.success()) throw new WhatsAppSendException(result.outcomeUnknown());
         return new SendReceipt(true, result.statusCode(), result.messageId());
     }
 
@@ -123,9 +123,20 @@ class IntegrationController {
         return app == null ? "(demo)" : app;
     }
 
-    @ExceptionHandler({AIServiceException.class, WhatsAppSendException.class})
+    @ExceptionHandler(AIServiceException.class)
     ProblemDetail providerFailure() {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_GATEWAY, "Provider request failed.");
+    }
+
+    /**
+     * Tells the client whether sending the message again is safe. False: it was certainly not sent. True: it may
+     * have reached the recipient, so sending it again could deliver it twice.
+     */
+    @ExceptionHandler(WhatsAppSendException.class)
+    ProblemDetail sendFailure(WhatsAppSendException e) {
+        ProblemDetail problem = providerFailure();
+        problem.setProperty("outcomeUnknown", e.outcomeUnknown);
+        return problem;
     }
 
     @ExceptionHandler(IllegalStateException.class)
@@ -140,5 +151,11 @@ class IntegrationController {
                 "The configured WhatsApp provider does not support template messages.");
     }
 
-    private static class WhatsAppSendException extends RuntimeException {}
+    private static class WhatsAppSendException extends RuntimeException {
+        private final boolean outcomeUnknown;
+
+        WhatsAppSendException(boolean outcomeUnknown) {
+            this.outcomeUnknown = outcomeUnknown;
+        }
+    }
 }

@@ -61,8 +61,12 @@ class IntegrationHttpTest {
             var payload = JSON.readTree(exchange.getRequestBody());
             lastSend.set(payload);
             lastAuth.set(exchange.getRequestHeaders().getFirst("Authorization"));
-            if (payload.path("message").asString().equals("fail")) respond(exchange, 403, "private WhatsApp diagnostic");
-            else respond(exchange, 202, "{}");
+            switch (payload.path("message").asString()) {
+                case "fail" -> respond(exchange, 403, "private WhatsApp diagnostic");
+                case "reported-failure" -> respond(exchange, 200, "{\"success\":false,\"error\":\"private WhatsApp diagnostic\"}");
+                case "outage" -> respond(exchange, 503, "private WhatsApp diagnostic");
+                default -> respond(exchange, 202, "{}");
+            }
         });
         gateway.start();
         String base = "http://127.0.0.1:" + gateway.getAddress().getPort();
@@ -231,6 +235,28 @@ class IntegrationHttpTest {
                 .isEqualTo(problem.formatted("Bad Request", 400, "Failed to read request"));
         assertThat(chatBody(Map.of("sessionId", "error-body", "message", "fail")))
                 .isEqualTo(problem.formatted("Bad Gateway", 502, "Provider request failed."));
+    }
+
+    /**
+     * The client may send again only when the message was certainly not sent: after HTTP 4xx or an answer that
+     * reports a failure, but not after HTTP 5xx.
+     */
+    @Test
+    void failedSendsSayWhetherTheMessageMayHaveBeenSent(CapturedOutput output) {
+        String problem = "{\"type\":\"about:blank\",\"title\":\"Bad Gateway\",\"status\":502,"
+                + "\"detail\":\"Provider request failed.\",\"instance\":\"/api/v1/whatsapp/messages\",\"outcomeUnknown\":%s}";
+
+        assertThat(failedSend("fail")).isEqualTo(problem.formatted(false));
+        assertThat(failedSend("reported-failure")).isEqualTo(problem.formatted(false));
+        assertThat(failedSend("outage")).isEqualTo(problem.formatted(true));
+        assertThat(output.getOut()).contains("whatsapp app=orders to=***1111 chars=16 accepted=false providerStatus=200");
+    }
+
+    private String failedSend(String message) {
+        var response = http.postForEntity("/api/v1/whatsapp/messages",
+                authenticated(Map.of("phone", "+201111111111", "message", message), "orders-test-key"), String.class);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_GATEWAY);
+        return response.getBody();
     }
 
     @Test
